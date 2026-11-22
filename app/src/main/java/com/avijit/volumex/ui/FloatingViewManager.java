@@ -660,11 +660,14 @@ public class FloatingViewManager implements VolumeManager.OnVolumeChangeListener
     }
 
     private void updateMediaUIState(int current, int max, int percent) {
-        if (tvBubblePercent != null) {
-            tvBubblePercent.setText(percent + "%");
-        }
         boolean isMuted = volumeManager.isMediaMuted();
-        int iconRes = isMuted ? R.drawable.ic_volume_mute : (percent > 60 ? R.drawable.ic_volume_up : R.drawable.ic_volume_down);
+        int displayPercent = isMuted ? 0 : percent;
+        int displayVolume = isMuted ? 0 : current;
+
+        if (tvBubblePercent != null) {
+            tvBubblePercent.setText(displayPercent + "%");
+        }
+        int iconRes = isMuted ? R.drawable.ic_volume_mute : (displayPercent > 60 ? R.drawable.ic_volume_up : R.drawable.ic_volume_down);
 
         if (ivBubbleIcon != null) {
             ivBubbleIcon.setImageResource(iconRes);
@@ -674,12 +677,12 @@ public class FloatingViewManager implements VolumeManager.OnVolumeChangeListener
         }
 
         if (tvFloatingPercent != null) {
-            tvFloatingPercent.setText(percent + "%");
+            tvFloatingPercent.setText(displayPercent + "%");
         }
         if (seekbarFloatingMedia != null) {
             seekbarFloatingMedia.setMax(max);
-            if (!isUserTrackingMediaSeekBar && seekbarFloatingMedia.getProgress() != current) {
-                seekbarFloatingMedia.setProgress(current);
+            if (!isUserTrackingMediaSeekBar && seekbarFloatingMedia.getProgress() != displayVolume) {
+                seekbarFloatingMedia.setProgress(displayVolume);
             }
         }
         if (btnFloatingMute != null) {
@@ -699,7 +702,7 @@ public class FloatingViewManager implements VolumeManager.OnVolumeChangeListener
         }
 
         // Highlight active direct preset in floating card
-        updateFloatingPresetHighlight(percent);
+        updateFloatingPresetHighlight(displayPercent);
     }
 
     private void updateFloatingPresetHighlight(int percent) {

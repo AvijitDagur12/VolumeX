@@ -503,15 +503,18 @@ public class MainActivity extends AppCompatActivity implements
     }
 
     private void updateMediaUIState(int current, int max, int percent) {
-        tvMediaPercent.setText(percent + "%");
-        tvMediaSteps.setText("Level " + current + " / " + max);
+        boolean isMuted = volumeManager.isMediaMuted();
+        int displayPercent = isMuted ? 0 : percent;
+        int displayVolume = isMuted ? 0 : current;
 
-        if (!isUserTrackingMediaSeekBar && seekbarMedia.getProgress() != current) {
-            seekbarMedia.setProgress(current);
+        tvMediaPercent.setText(displayPercent + "%");
+        tvMediaSteps.setText(isMuted ? "Muted" : ("Level " + current + " / " + max));
+
+        if (!isUserTrackingMediaSeekBar && seekbarMedia.getProgress() != displayVolume) {
+            seekbarMedia.setProgress(displayVolume);
         }
 
-        boolean isMuted = volumeManager.isMediaMuted();
-        int iconRes = isMuted ? R.drawable.ic_volume_mute : (percent > 60 ? R.drawable.ic_volume_up : R.drawable.ic_volume_down);
+        int iconRes = isMuted ? R.drawable.ic_volume_mute : (displayPercent > 60 ? R.drawable.ic_volume_up : R.drawable.ic_volume_down);
         ivMediaIcon.setImageResource(iconRes);
 
         if (isMuted) {
@@ -529,11 +532,11 @@ public class MainActivity extends AppCompatActivity implements
         }
 
         // Highlight matching preset with 3D glowing active style
-        highlightChip(btnPreset0, percent == 0);
-        highlightChip(btnPreset25, percent >= 23 && percent <= 27);
-        highlightChip(btnPreset50, percent >= 48 && percent <= 52);
-        highlightChip(btnPreset75, percent >= 73 && percent <= 77);
-        highlightChip(btnPreset100, percent == 100);
+        highlightChip(btnPreset0, displayPercent == 0);
+        highlightChip(btnPreset25, !isMuted && percent >= 23 && percent <= 27);
+        highlightChip(btnPreset50, !isMuted && percent >= 48 && percent <= 52);
+        highlightChip(btnPreset75, !isMuted && percent >= 73 && percent <= 77);
+        highlightChip(btnPreset100, !isMuted && percent == 100);
     }
 
     private void refreshOtherStreams() {

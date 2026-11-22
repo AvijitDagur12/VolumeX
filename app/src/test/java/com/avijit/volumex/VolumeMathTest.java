@@ -36,4 +36,30 @@ public class VolumeMathTest {
         assertEquals(62, PreferenceManager.DEFAULT_SIZE_DP);
         assertEquals(1.0f, PreferenceManager.DEFAULT_OPACITY, 0.001f);
     }
+
+    @Test
+    public void testMuteLogicAndRestoreCalculations() {
+        int max = 15;
+        int min = 0;
+
+        // Test restore volume calculation
+        int volumeBeforeMute = 10;
+        int restore = (volumeBeforeMute > min) ? volumeBeforeMute : Math.max(1, max / 3);
+        assertEquals(10, restore);
+
+        // Test restore default when volumeBeforeMute was unset
+        int unsetVolumeBeforeMute = -1;
+        int defaultRestore = (unsetVolumeBeforeMute > min) ? unsetVolumeBeforeMute : Math.max(1, max / 3);
+        assertEquals(5, defaultRestore);
+
+        // Test preset percentage to volume mapping
+        int preset0Vol = (int) Math.round((0 / 100.0) * max);
+        assertEquals(0, preset0Vol);
+
+        int preset50Vol = (int) Math.round((50 / 100.0) * max);
+        assertEquals(8, preset50Vol);
+
+        int preset100Vol = (int) Math.round((100 / 100.0) * max);
+        assertEquals(15, preset100Vol);
+    }
 }

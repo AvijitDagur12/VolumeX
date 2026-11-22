@@ -212,6 +212,9 @@ public class VolumeManager {
     }
 
     public int getMediaVolumePercent() {
+        if (isMediaMuted()) {
+            return 0;
+        }
         int max = getMaxMediaVolume();
         if (max == 0) return 0;
         return (int) Math.round(((double) getMediaVolume() / max) * 100);
@@ -226,6 +229,12 @@ public class VolumeManager {
         int min = getMinMediaVolume();
         int clamped = Math.max(min, Math.min(volume, max));
         int before = getMediaVolume();
+
+        if (clamped > min) {
+            volumeBeforeMute = clamped;
+        } else if (clamped == min && before > min) {
+            volumeBeforeMute = before;
+        }
 
         Log.d(TAG, "[EXEC] setMediaVolume: requested=" + volume + ", clamped=" + clamped + ", before=" + before + ", isMuted=" + isMediaMuted());
 
@@ -351,7 +360,7 @@ public class VolumeManager {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             try {
                 if (audioManager.isStreamMute(AudioManager.STREAM_MUSIC)) {
-                    return currentVolume <= getMinMediaVolume();
+                    return true;
                 }
             } catch (Exception ignored) {
             }
@@ -368,13 +377,13 @@ public class VolumeManager {
         boolean currentlyMuted = isMediaMuted();
         Log.d(TAG, "[EXEC] toggleMediaMute invoked. currentVolume=" + currentVolume + ", currentlyMuted=" + currentlyMuted + ", volumeBeforeMute=" + volumeBeforeMute);
 
-        // If volume is above minimum/audible, the intended action is ALWAYS to mute
-        boolean shouldMute = (currentVolume > getMinMediaVolume());
+        // If currently muted, unmute; otherwise mute
+        boolean shouldMute = !currentlyMuted;
 
         try {
             if (shouldMute) {
                 // MUTE ACTION:
-                if (currentVolume > 0) {
+                if (currentVolume > getMinMediaVolume()) {
                     volumeBeforeMute = currentVolume;
                     Log.d(TAG, "[MUTE] Saved volumeBeforeMute = " + volumeBeforeMute);
                 }
@@ -397,7 +406,7 @@ public class VolumeManager {
                 Log.d(TAG, "[MUTE] Muted stream, current volume: " + getMediaVolume());
             } else {
                 // UNMUTE ACTION:
-                int restore = (volumeBeforeMute > 0) ? volumeBeforeMute : Math.max(1, getMaxMediaVolume() / 3);
+                int restore = (volumeBeforeMute > getMinMediaVolume()) ? volumeBeforeMute : Math.max(1, getMaxMediaVolume() / 3);
 
                 // 1. Safely attempt Android stream unmute
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
