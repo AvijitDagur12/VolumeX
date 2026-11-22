@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="@color/ripple_color">
+    <item>
+        <layer-list>
+            <item
+                android:top="1dp"
+                android:bottom="0dp"
+                android:left="0dp"
+                android:right="0dp">
+                <shape android:shape="rectangle">
+                    <corners android:radius="12dp" />
+                    <solid android:color="#4D000000" />
+                </shape>
+            </item>
+            <item
+                android:top="0dp"
+                android:bottom="1dp"
+                android:left="0dp"
+                android:right="0dp">
+                <shape android:shape="rectangle">
+                    <solid android:color="@color/surface_variant" />
+                    <corners android:radius="12dp" />
+                    <stroke
+                        android:width="1dp"
+                        android:color="@color/card_stroke" />
+                </shape>
+            </item>
+        </layer-list>
+    </item>
+</ripple>

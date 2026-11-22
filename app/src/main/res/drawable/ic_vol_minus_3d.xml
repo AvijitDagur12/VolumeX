@@ -1,0 +1,14 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="28dp"
+    android:height="28dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Speaker Body -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M3,9v6h4l5,5V4L7,9H3z" />
+    <!-- Volume minus badge -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M14,11h7c0.55,0 1,0.45 1,1v0c0,0.55 -0.45,1 -1,1h-7c-0.55,0 -1,-0.45 -1,-1v0c0,-0.55 0.45,-1 1,-1z" />
+</vector>

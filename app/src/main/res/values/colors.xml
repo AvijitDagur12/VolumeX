@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Brand colors: Microsoft Fluent Azure, Cobalt Blue & Crisp White -->
+    <color name="primary">#0078D4</color>
+    <color name="primary_variant">#005A9E</color>
+    <color name="primary_dark">#004578</color>
+    <color name="primary_light">#47A6F5</color>
+    <color name="primary_ultra_light">#E0F2FE</color>
+    <color name="primary_glow">#400078D4</color>
+    <color name="primary_container">#1A0078D4</color>
+    
+    <color name="secondary">#00A4EF</color>
+    <color name="secondary_variant">#2B88D8</color>
+    <color name="accent_cyan">#70D4FF</color>
+    <color name="accent_violet">#00A4EF</color>
+
+    <!-- Theme backgrounds & surfaces: Obsidian Midnight Navy & Fluent Slate -->
+    <color name="background">#0A0F1A</color>
+    <color name="surface">#101827</color>
+    <color name="surface_variant">#182438</color>
+    <color name="surface_card">#131D2E</color>
+    <color name="surface_card_elevated">#1B2940</color>
+    <color name="surface_floating">#F40E1624</color>
+    
+    <!-- 3D Borders & Strokes -->
+    <color name="card_stroke">#21304A</color>
+    <color name="card_stroke_active">#0078D4</color>
+    <color name="card_stroke_highlight">#364F78</color>
+    <color name="floating_stroke">#0078D4</color>
+
+    <!-- Pure Whites & High-contrast Text -->
+    <color name="text_primary">#FFFFFF</color>
+    <color name="text_secondary">#9CB3D3</color>
+    <color name="text_muted">#5D7290</color>
+
+    <!-- Status & Alerts -->
+    <color name="success">#10B981</color>
+    <color name="success_container">#1A10B981</color>
+    <color name="danger">#EF4444</color>
+    <color name="danger_container">#1AEF4444</color>
+    <color name="warning">#F59E0B</color>
+    <color name="warning_container">#1AF59E0B</color>
+
+    <!-- Slider & Control Tints -->
+    <color name="slider_track_active">#0078D4</color>
+    <color name="slider_track_inactive">#1B273A</color>
+    <color name="slider_thumb">#FFFFFF</color>
+    <color name="slider_thumb_stroke">#0078D4</color>
+    <color name="ripple_color">#260078D4</color>
+
+    <!-- 3D Bevel & Shadow Simulation -->
+    <color name="button_3d_top">#2B88D8</color>
+    <color name="button_3d_bottom">#004E8C</color>
+    <color name="button_3d_shadow">#05080E</color>
+
+    <color name="white">#FFFFFFFF</color>
+    <color name="black">#FF000000</color>
+    <color name="transparent">#00000000</color>
+</resources>
