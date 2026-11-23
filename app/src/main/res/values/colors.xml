@@ -20,7 +20,7 @@
     <color name="surface_variant">#182438</color>
     <color name="surface_card">#131D2E</color>
     <color name="surface_card_elevated">#1B2940</color>
-    <color name="surface_floating">#F40E1624</color>
+    <color name="surface_floating">#1A0E1624</color>
     
     <!-- 3D Borders & Strokes -->
     <color name="card_stroke">#21304A</color>

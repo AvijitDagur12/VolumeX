@@ -38,14 +38,14 @@
             android:textSize="11sp" />
     </LinearLayout>
 
-    <!-- Expanded Floating Volume Controller Card (Distinct 3D Frosted Obsidian & Violet Style) -->
+    <!-- Expanded Floating Volume Controller Card (Subtle 90% Transparent Style) -->
     <LinearLayout
         android:id="@+id/layout_expanded"
         android:layout_width="310dp"
         android:layout_height="wrap_content"
         android:background="@drawable/bg_floating_card_3d"
         android:clickable="true"
-        android:elevation="18dp"
+        android:elevation="0dp"
         android:focusable="true"
         android:orientation="vertical"
         android:padding="16dp"
@@ -161,7 +161,7 @@
             android:splitTrack="false"
             android:thumb="@drawable/custom_seekbar_thumb" />
 
-        <!-- Media Controls: Attractive 3D Image-Based Volume Minus & Plus Buttons -->
+        <!-- Media Controls: Volume Minus, Mute Toggle, Volume Plus -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -169,7 +169,7 @@
             android:gravity="center"
             android:orientation="horizontal">
 
-            <!-- Attractive Image-Based Volume Down Button -->
+            <!-- Volume Down Button -->
             <ImageButton
                 android:id="@+id/btn_floating_step_down"
                 android:layout_width="44dp"
@@ -199,7 +199,7 @@
                 app:iconTint="@color/text_secondary"
                 app:strokeColor="@color/card_stroke" />
 
-            <!-- Attractive Image-Based Volume Up Button -->
+            <!-- Volume Up Button -->
             <ImageButton
                 android:id="@+id/btn_floating_step_up"
                 android:layout_width="44dp"
@@ -212,63 +212,7 @@
                 app:tint="@color/white" />
         </LinearLayout>
 
-        <!-- ================= 3 DIRECT VOLUME PRESETS (0%, 50%, 100%) ================= -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:gravity="center"
-            android:orientation="horizontal">
-
-            <!-- 0% Preset -->
-            <TextView
-                android:id="@+id/btn_floating_preset_0"
-                android:layout_width="0dp"
-                android:layout_height="32dp"
-                android:layout_marginEnd="6dp"
-                android:layout_weight="1"
-                android:background="@drawable/bg_preset_button"
-                android:clickable="true"
-                android:focusable="true"
-                android:fontFamily="sans-serif-black"
-                android:gravity="center"
-                android:text="@string/preset_0"
-                android:textColor="@color/text_secondary"
-                android:textSize="12sp" />
-
-            <!-- 50% Preset -->
-            <TextView
-                android:id="@+id/btn_floating_preset_50"
-                android:layout_width="0dp"
-                android:layout_height="32dp"
-                android:layout_marginEnd="6dp"
-                android:layout_weight="1"
-                android:background="@drawable/bg_preset_button"
-                android:clickable="true"
-                android:focusable="true"
-                android:fontFamily="sans-serif-black"
-                android:gravity="center"
-                android:text="@string/preset_50"
-                android:textColor="@color/text_secondary"
-                android:textSize="12sp" />
-
-            <!-- 100% Preset -->
-            <TextView
-                android:id="@+id/btn_floating_preset_100"
-                android:layout_width="0dp"
-                android:layout_height="32dp"
-                android:layout_weight="1"
-                android:background="@drawable/bg_preset_button"
-                android:clickable="true"
-                android:focusable="true"
-                android:fontFamily="sans-serif-black"
-                android:gravity="center"
-                android:text="@string/preset_100"
-                android:textColor="@color/text_secondary"
-                android:textSize="12sp" />
-        </LinearLayout>
-
-        <!-- Subtle 3D Divider Line -->
+        <!-- Subtle Divider Line -->
         <View
             android:layout_width="match_parent"
             android:layout_height="1dp"

@@ -35,8 +35,7 @@ import com.google.android.material.button.MaterialButton;
  * Features:
  * - Dynamic 3D shapes: Circle, Squircle, Capsule / Pill with automatic sizing.
  * - Live instant customization without stopping service or resetting position.
- * - Distinct 3D frosted glassmorphic expanded card style.
- * - Direct 0%, 50%, 100% volume presets with immediate feedback.
+ * - Subtle translucent expanded card style.
  * - Tactile image-based volume controls.
  * - Smooth expansion and collapse animations.
  */
@@ -76,9 +75,6 @@ public class FloatingViewManager implements VolumeManager.OnVolumeChangeListener
     private MaterialButton btnFloatingMute;
     private ImageButton btnFloatingStepDown;
     private ImageButton btnFloatingStepUp;
-    private TextView btnFloatingPreset0;
-    private TextView btnFloatingPreset50;
-    private TextView btnFloatingPreset100;
 
     // Voice Call Controls
     private ImageView ivFloatingCallIcon;
@@ -129,9 +125,6 @@ public class FloatingViewManager implements VolumeManager.OnVolumeChangeListener
             btnFloatingMute = floatingRootView.findViewById(R.id.btn_floating_mute_toggle);
             btnFloatingStepDown = floatingRootView.findViewById(R.id.btn_floating_step_down);
             btnFloatingStepUp = floatingRootView.findViewById(R.id.btn_floating_step_up);
-            btnFloatingPreset0 = floatingRootView.findViewById(R.id.btn_floating_preset_0);
-            btnFloatingPreset50 = floatingRootView.findViewById(R.id.btn_floating_preset_50);
-            btnFloatingPreset100 = floatingRootView.findViewById(R.id.btn_floating_preset_100);
 
             // Voice Call
             ivFloatingCallIcon = floatingRootView.findViewById(R.id.iv_floating_call_icon);
@@ -425,26 +418,6 @@ public class FloatingViewManager implements VolumeManager.OnVolumeChangeListener
             });
         }
 
-        // Direct 0%, 50%, 100% volume presets (Requirement 4)
-        if (btnFloatingPreset0 != null) {
-            btnFloatingPreset0.setOnClickListener(v -> {
-                preferenceManager.performHapticFeedback(v, context);
-                volumeManager.setMediaVolumePercent(0);
-            });
-        }
-        if (btnFloatingPreset50 != null) {
-            btnFloatingPreset50.setOnClickListener(v -> {
-                preferenceManager.performHapticFeedback(v, context);
-                volumeManager.setMediaVolumePercent(50);
-            });
-        }
-        if (btnFloatingPreset100 != null) {
-            btnFloatingPreset100.setOnClickListener(v -> {
-                preferenceManager.performHapticFeedback(v, context);
-                volumeManager.setMediaVolumePercent(100);
-            });
-        }
-
         if (btnFloatingClose != null) {
             btnFloatingClose.setOnClickListener(v -> {
                 preferenceManager.performHapticFeedback(v, context);
@@ -534,7 +507,7 @@ public class FloatingViewManager implements VolumeManager.OnVolumeChangeListener
         layoutBubble.setVisibility(View.GONE);
         layoutExpanded.setVisibility(View.VISIBLE);
 
-        // Smooth 3D scale and fade transition
+        // Smooth scale and fade transition
         layoutExpanded.setAlpha(0f);
         layoutExpanded.setScaleX(0.88f);
         layoutExpanded.setScaleY(0.88f);
@@ -699,26 +672,6 @@ public class FloatingViewManager implements VolumeManager.OnVolumeChangeListener
                 btnFloatingMute.setTextColor(ContextCompat.getColor(themedContext, R.color.text_primary));
                 btnFloatingMute.setIconTintResource(R.color.text_secondary);
             }
-        }
-
-        // Highlight active direct preset in floating card
-        updateFloatingPresetHighlight(displayPercent);
-    }
-
-    private void updateFloatingPresetHighlight(int percent) {
-        highlightPreset(btnFloatingPreset0, percent == 0);
-        highlightPreset(btnFloatingPreset50, percent >= 48 && percent <= 52);
-        highlightPreset(btnFloatingPreset100, percent == 100);
-    }
-
-    private void highlightPreset(TextView btn, boolean active) {
-        if (btn == null) return;
-        if (active) {
-            btn.setBackgroundResource(R.drawable.bg_preset_button_active);
-            btn.setTextColor(ContextCompat.getColor(themedContext, R.color.white));
-        } else {
-            btn.setBackgroundResource(R.drawable.bg_preset_button);
-            btn.setTextColor(ContextCompat.getColor(themedContext, R.color.text_secondary));
         }
     }
 
