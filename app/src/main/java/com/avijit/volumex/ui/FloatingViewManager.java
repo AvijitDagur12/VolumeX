@@ -1,12 +1,17 @@
 package com.avijit.volumex.ui;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
 import android.content.Context;
-import android.content.Intent;
+import android.graphics.Insets;
 import android.graphics.PixelFormat;
 import android.media.AudioManager;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.LayoutInflater;
@@ -14,11 +19,13 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
+import android.view.WindowInsets;
 import android.view.WindowManager;
+import android.view.WindowMetrics;
 import android.view.animation.DecelerateInterpolator;
 import android.widget.ImageButton;
 import android.widget.ImageView;
-import android.widget.SeekBar;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -28,20 +35,23 @@ import androidx.core.content.ContextCompat;
 import com.avijit.volumex.R;
 import com.avijit.volumex.manager.VolumeManager;
 import com.avijit.volumex.utils.PreferenceManager;
-import com.google.android.material.button.MaterialButton;
 
 /**
- * Manages the floating overlay assistant on top of other applications using WindowManager.
- * Features:
- * - Dynamic 3D shapes: Circle, Squircle, Capsule / Pill with automatic sizing.
- * - Live instant customization without stopping service or resetting position.
- * - Subtle translucent expanded card style.
- * - Tactile image-based volume controls.
- * - Smooth expansion and collapse animations.
+ * Ultra-compact, Android-native vertical floating volume controller.
+ * - Collapsed: minimal translucent edge handle (or compact circle / rounded icon).
+ * - Expanded: narrow vertical Media pill (no branding, no title, no heavy box).
+ * - Active call: adds a companion vertical Call pill ONLY when AudioManager
+ *   reports MODE_IN_CALL or MODE_IN_COMMUNICATION.
+ * - Supports left and right screen edges, swipe-inward open, swipe-outward dismiss,
+ *   drag-to-reposition, auto-hide inactivity timer, display cutout insets,
+ *   and system reduced-motion preferences.
  */
-public class FloatingViewManager implements VolumeManager.OnVolumeChangeListener {
+public class FloatingViewManager implements
+        VolumeManager.OnVolumeChangeListener,
+        VolumeManager.OnCallStateChangeListener {
 
     private static final String TAG = "FloatingViewManager";
+    private static final long AUTO_HIDE_DELAY_MS = 4500L;
 
     public interface OnFloatingViewDismissListener {
         void onDismiss();
@@ -52,43 +62,44 @@ public class FloatingViewManager implements VolumeManager.OnVolumeChangeListener
     private final WindowManager windowManager;
     private final VolumeManager volumeManager;
     private final PreferenceManager preferenceManager;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     private View floatingRootView;
     private WindowManager.LayoutParams layoutParams;
+    private ValueAnimator snapAnimator;
 
-    // View Components: Bubble
+    // Collapsed Edge Handle
     private View layoutBubble;
+    private View layoutEdgeHandleContent;
+    private View layoutBubbleContent;
     private ImageView ivBubbleIcon;
     private TextView tvBubblePercent;
 
-    // View Components: Expanded Card
-    private View layoutExpanded;
-    private View layoutFloatingHeader;
-    private View layoutHeaderDragArea;
-    private ImageView ivHeaderIcon;
-    private ImageButton btnFloatingClose;
-    private ImageButton btnFloatingOpenApp;
-
-    // Media Controls
-    private TextView tvFloatingPercent;
-    private SeekBar seekbarFloatingMedia;
-    private MaterialButton btnFloatingMute;
+    // Expanded Vertical Pills
+    private LinearLayout layoutExpanded;
+    private View layoutFloatingMediaSection;
+    private VerticalVolumeBar vbarFloatingMedia;
+    private ImageButton btnFloatingMute;
     private ImageButton btnFloatingStepDown;
     private ImageButton btnFloatingStepUp;
+    private ImageButton btnFloatingClose;
 
-    // Voice Call Controls
-    private ImageView ivFloatingCallIcon;
-    private TextView tvFloatingCallStatus;
-    private SeekBar seekbarFloatingCall;
-    private TextView tvFloatingCallHint;
+    // Companion Vertical Call Pill (revealed strictly during real active calls)
+    private View layoutFloatingCallSection;
+    private VerticalVolumeBar vbarFloatingCall;
     private ImageButton btnFloatingCallStepDown;
     private ImageButton btnFloatingCallStepUp;
 
     private boolean isExpanded = false;
     private boolean isAttached = false;
-    private boolean isUserTrackingMediaSeekBar = false;
-    private boolean isUserTrackingCallSeekBar = false;
+    private boolean isAnimating = false;
+    private boolean isDockedLeft = false;
+    private boolean isCallModeVisible = false;
+    private boolean isUserTrackingMedia = false;
+    private boolean isUserTrackingCall = false;
     private OnFloatingViewDismissListener dismissListener;
+
+    private final Runnable autoHideRunnable;
 
     public FloatingViewManager(Context context) {
         this.context = context;
@@ -96,6 +107,13 @@ public class FloatingViewManager implements VolumeManager.OnVolumeChangeListener
         this.windowManager = (WindowManager) context.getSystemService(Context.WINDOW_SERVICE);
         this.volumeManager = VolumeManager.getInstance(context);
         this.preferenceManager = PreferenceManager.getInstance(context);
+        this.isDockedLeft = preferenceManager.isDockedLeft();
+        this.autoHideRunnable = () -> {
+            if (isExpanded && !isUserTrackingMedia && !isUserTrackingCall
+                    && preferenceManager.isAutoHideEnabled()) {
+                collapse();
+            }
+        };
 
         initializeView();
     }
@@ -108,38 +126,31 @@ public class FloatingViewManager implements VolumeManager.OnVolumeChangeListener
         try {
             floatingRootView = LayoutInflater.from(themedContext).inflate(R.layout.layout_floating_volume, null);
 
+            // Collapsed Handle
             layoutBubble = floatingRootView.findViewById(R.id.layout_bubble);
+            layoutEdgeHandleContent = floatingRootView.findViewById(R.id.layout_edge_handle_content);
+            layoutBubbleContent = floatingRootView.findViewById(R.id.layout_bubble_content);
             ivBubbleIcon = floatingRootView.findViewById(R.id.iv_bubble_icon);
             tvBubblePercent = floatingRootView.findViewById(R.id.tv_bubble_percent);
 
+            // Expanded Vertical Controls
             layoutExpanded = floatingRootView.findViewById(R.id.layout_expanded);
-            layoutFloatingHeader = floatingRootView.findViewById(R.id.layout_floating_header);
-            layoutHeaderDragArea = floatingRootView.findViewById(R.id.layout_header_drag_area);
-            ivHeaderIcon = floatingRootView.findViewById(R.id.iv_floating_header_icon);
-            btnFloatingClose = floatingRootView.findViewById(R.id.btn_floating_close);
-            btnFloatingOpenApp = floatingRootView.findViewById(R.id.btn_floating_open_app);
-
-            // Media
-            tvFloatingPercent = floatingRootView.findViewById(R.id.tv_floating_percent);
-            seekbarFloatingMedia = floatingRootView.findViewById(R.id.seekbar_floating_media);
+            layoutFloatingMediaSection = floatingRootView.findViewById(R.id.layout_floating_media_section);
+            vbarFloatingMedia = floatingRootView.findViewById(R.id.vbar_floating_media);
             btnFloatingMute = floatingRootView.findViewById(R.id.btn_floating_mute_toggle);
             btnFloatingStepDown = floatingRootView.findViewById(R.id.btn_floating_step_down);
             btnFloatingStepUp = floatingRootView.findViewById(R.id.btn_floating_step_up);
+            btnFloatingClose = floatingRootView.findViewById(R.id.btn_floating_close);
 
-            // Voice Call
-            ivFloatingCallIcon = floatingRootView.findViewById(R.id.iv_floating_call_icon);
-            tvFloatingCallStatus = floatingRootView.findViewById(R.id.tv_floating_call_status);
-            seekbarFloatingCall = floatingRootView.findViewById(R.id.seekbar_floating_call);
-            tvFloatingCallHint = floatingRootView.findViewById(R.id.tv_floating_call_hint);
+            // Optional Call Pill
+            layoutFloatingCallSection = floatingRootView.findViewById(R.id.layout_floating_call_section);
+            vbarFloatingCall = floatingRootView.findViewById(R.id.vbar_floating_call);
             btnFloatingCallStepDown = floatingRootView.findViewById(R.id.btn_floating_call_step_down);
             btnFloatingCallStepUp = floatingRootView.findViewById(R.id.btn_floating_call_step_up);
 
-            int layoutType;
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                layoutType = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
-            } else {
-                layoutType = WindowManager.LayoutParams.TYPE_PHONE;
-            }
+            int layoutType = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+                    ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                    : WindowManager.LayoutParams.TYPE_PHONE;
 
             int flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                     | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
@@ -155,39 +166,47 @@ public class FloatingViewManager implements VolumeManager.OnVolumeChangeListener
                     flags,
                     PixelFormat.TRANSLUCENT
             );
-
             layoutParams.gravity = Gravity.TOP | Gravity.START;
-
-            // Restore remembered position if available
-            int defaultX = dpToPx(16);
-            int defaultY = dpToPx(120);
-            if (preferenceManager.hasSavedPosition()) {
-                layoutParams.x = preferenceManager.getFloatingPositionX(defaultX);
-                layoutParams.y = preferenceManager.getFloatingPositionY(defaultY);
-            } else {
-                layoutParams.x = defaultX;
-                layoutParams.y = defaultY;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                layoutParams.layoutInDisplayCutoutMode =
+                        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
             }
 
-            // Apply dynamic shape, size and opacity
-            applyAppearanceInternal();
+            int screenWidth = getScreenWidth();
+            int screenHeight = getScreenHeight();
+            int defaultY = Math.round(screenHeight * 0.42f);
 
+            if (preferenceManager.hasSavedPosition()) {
+                int savedX = preferenceManager.getFloatingPositionX(screenWidth);
+                int savedY = preferenceManager.getFloatingPositionY(defaultY);
+                isDockedLeft = savedX < (screenWidth / 2);
+                layoutParams.x = getEdgeTargetX(isDockedLeft, screenWidth, bubbleWidthPx);
+                layoutParams.y = clampY(savedY, screenHeight, bubbleHeightPx);
+            } else {
+                isDockedLeft = false;
+                preferenceManager.setDockedLeft(false);
+                layoutParams.x = getEdgeTargetX(false, screenWidth, bubbleWidthPx);
+                layoutParams.y = clampY(defaultY, screenHeight, bubbleHeightPx);
+            }
+
+            applyAppearanceInternal();
             setupBubbleTouchListener();
-            setupHeaderDragListener();
+            setupSwipeDismissListener();
             setupMediaControls();
             setupCallControls();
 
-            updateMediaUIState(volumeManager.getMediaVolume(), volumeManager.getMaxMediaVolume(), volumeManager.getMediaVolumePercent());
+            updateCallModeVisibility(volumeManager.isVoiceCallActive(), false);
+            updateMediaUIState(
+                    volumeManager.getMediaVolume(),
+                    volumeManager.getMaxMediaVolume(),
+                    volumeManager.getMediaVolumePercent()
+            );
             updateCallUIState(volumeManager.getVoiceCallVolume(), volumeManager.getMaxVoiceCallVolume());
         } catch (Exception e) {
-            Log.e(TAG, "Error initializing floating overlay view", e);
+            Log.e(TAG, "Error initializing vertical floating overlay", e);
         }
     }
 
-    /**
-     * Dynamically updates floating assistant shape, size, and opacity immediately
-     * without stopping the service or resetting its position.
-     */
     public void applyAppearance() {
         if (floatingRootView == null) return;
         floatingRootView.post(this::applyAppearanceInternal);
@@ -195,13 +214,18 @@ public class FloatingViewManager implements VolumeManager.OnVolumeChangeListener
 
     private void applyAppearanceInternal() {
         try {
+            int shape = preferenceManager.getBubbleShape();
+            boolean isEdgeMode = (shape == PreferenceManager.SHAPE_PILL);
             int widthPx = dpToPx(preferenceManager.getBubbleWidthDp());
             int heightPx = dpToPx(preferenceManager.getBubbleHeightDp());
-            int bgRes = preferenceManager.getBubbleDrawableRes();
             float opacity = preferenceManager.getBubbleOpacity();
+            boolean haptics = preferenceManager.isVibrationEnabled();
+
+            if (vbarFloatingMedia != null) vbarFloatingMedia.setHapticsEnabled(haptics);
+            if (vbarFloatingCall != null) vbarFloatingCall.setHapticsEnabled(haptics);
 
             if (layoutBubble != null) {
-                layoutBubble.setBackgroundResource(bgRes);
+                layoutBubble.setBackgroundResource(preferenceManager.getBubbleDrawableRes());
                 ViewGroup.LayoutParams lp = layoutBubble.getLayoutParams();
                 if (lp != null) {
                     lp.width = widthPx;
@@ -211,21 +235,50 @@ public class FloatingViewManager implements VolumeManager.OnVolumeChangeListener
                 layoutBubble.setAlpha(opacity);
             }
 
+            if (layoutEdgeHandleContent != null && layoutBubbleContent != null) {
+                layoutEdgeHandleContent.setVisibility(isEdgeMode ? View.VISIBLE : View.GONE);
+                layoutBubbleContent.setVisibility(isEdgeMode ? View.GONE : View.VISIBLE);
+            }
+
             if (!isExpanded && isAttached && layoutParams != null) {
+                int screenWidth = getScreenWidth();
+                int screenHeight = getScreenHeight();
                 layoutParams.width = widthPx;
                 layoutParams.height = heightPx;
+                layoutParams.x = getEdgeTargetX(isDockedLeft, screenWidth, widthPx);
+                layoutParams.y = clampY(layoutParams.y, screenHeight, heightPx);
                 updateLayout();
-                snapToEdge();
             }
         } catch (Exception e) {
-            Log.e(TAG, "Error applying appearance", e);
+            Log.e(TAG, "Error applying handle appearance", e);
         }
+    }
+
+    public void onConfigurationChanged() {
+        if (!isAttached || floatingRootView == null || layoutParams == null) return;
+        floatingRootView.post(() -> {
+            if (!isAttached) return;
+            int screenWidth = getScreenWidth();
+            int screenHeight = getScreenHeight();
+            if (isExpanded) {
+                updateExpandedWindowBounds(screenWidth, screenHeight);
+            } else {
+                int widthPx = dpToPx(preferenceManager.getBubbleWidthDp());
+                int heightPx = dpToPx(preferenceManager.getBubbleHeightDp());
+                layoutParams.width = widthPx;
+                layoutParams.height = heightPx;
+                layoutParams.x = getEdgeTargetX(isDockedLeft, screenWidth, widthPx);
+                layoutParams.y = clampY(layoutParams.y, screenHeight, heightPx);
+                updateLayout();
+            }
+        });
     }
 
     @SuppressLint("ClickableViewAccessibility")
     private void setupBubbleTouchListener() {
         if (layoutBubble == null) return;
         final int touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
+        final int swipeOpenThreshold = dpToPx(18);
 
         layoutBubble.setOnTouchListener(new View.OnTouchListener() {
             private int initialX;
@@ -233,38 +286,63 @@ public class FloatingViewManager implements VolumeManager.OnVolumeChangeListener
             private float initialTouchX;
             private float initialTouchY;
             private boolean isMoving = false;
+            private boolean openedBySwipe = false;
 
             @Override
             public boolean onTouch(View v, MotionEvent event) {
-                switch (event.getAction()) {
+                switch (event.getActionMasked()) {
                     case MotionEvent.ACTION_DOWN:
+                        cancelSnapAnimator();
                         initialX = layoutParams.x;
                         initialY = layoutParams.y;
                         initialTouchX = event.getRawX();
                         initialTouchY = event.getRawY();
                         isMoving = false;
+                        openedBySwipe = false;
                         return true;
 
                     case MotionEvent.ACTION_MOVE:
-                        int diffX = (int) (event.getRawX() - initialTouchX);
-                        int diffY = (int) (event.getRawY() - initialTouchY);
+                        if (openedBySwipe) return true;
+                        float dx = event.getRawX() - initialTouchX;
+                        float dy = event.getRawY() - initialTouchY;
 
-                        if (Math.abs(diffX) > touchSlop || Math.abs(diffY) > touchSlop) {
+                        boolean swipingInward = (isDockedLeft && dx >= swipeOpenThreshold)
+                                || (!isDockedLeft && dx <= -swipeOpenThreshold);
+                        if (!isMoving && swipingInward && Math.abs(dx) > Math.abs(dy) * 1.15f) {
+                            openedBySwipe = true;
+                            preferenceManager.performHapticFeedback(layoutBubble, context);
+                            expand();
+                            return true;
+                        }
+
+                        if (Math.abs(dx) > touchSlop || Math.abs(dy) > touchSlop) {
                             isMoving = true;
                         }
 
                         if (isMoving) {
-                            layoutParams.x = initialX + diffX;
-                            layoutParams.y = initialY + diffY;
+                            int screenWidth = getScreenWidth();
+                            int screenHeight = getScreenHeight();
+                            int bubbleW = Math.max(1, layoutParams.width);
+                            int bubbleH = Math.max(1, layoutParams.height);
+                            layoutParams.x = Math.max(0, Math.min(screenWidth - bubbleW, initialX + (int) dx));
+                            layoutParams.y = clampY(initialY + (int) dy, screenHeight, bubbleH);
                             updateLayout();
                         }
                         return true;
 
                     case MotionEvent.ACTION_UP:
+                        if (openedBySwipe) return true;
                         if (!isMoving) {
                             preferenceManager.performHapticFeedback(layoutBubble, context);
+                            v.performClick();
                             expand();
                         } else {
+                            snapToEdge();
+                        }
+                        return true;
+
+                    case MotionEvent.ACTION_CANCEL:
+                        if (!openedBySwipe && isMoving) {
                             snapToEdge();
                         }
                         return true;
@@ -275,39 +353,42 @@ public class FloatingViewManager implements VolumeManager.OnVolumeChangeListener
     }
 
     @SuppressLint("ClickableViewAccessibility")
-    private void setupHeaderDragListener() {
-        if (layoutHeaderDragArea == null) return;
-        final int touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
+    private void setupSwipeDismissListener() {
+        if (layoutExpanded == null) return;
+        final int dismissThreshold = dpToPx(38);
 
-        layoutHeaderDragArea.setOnTouchListener(new View.OnTouchListener() {
-            private int initialX;
-            private int initialY;
-            private float initialTouchX;
-            private float initialTouchY;
+        layoutExpanded.setOnTouchListener(new View.OnTouchListener() {
+            private float startX;
+            private float startY;
+            private boolean dismissed = false;
 
             @Override
             public boolean onTouch(View v, MotionEvent event) {
-                switch (event.getAction()) {
+                switch (event.getActionMasked()) {
                     case MotionEvent.ACTION_DOWN:
-                        initialX = layoutParams.x;
-                        initialY = layoutParams.y;
-                        initialTouchX = event.getRawX();
-                        initialTouchY = event.getRawY();
+                        resetAutoHideTimer();
+                        startX = event.getRawX();
+                        startY = event.getRawY();
+                        dismissed = false;
                         return true;
 
                     case MotionEvent.ACTION_MOVE:
-                        int diffX = (int) (event.getRawX() - initialTouchX);
-                        int diffY = (int) (event.getRawY() - initialTouchY);
-
-                        if (Math.abs(diffX) > touchSlop || Math.abs(diffY) > touchSlop) {
-                            layoutParams.x = initialX + diffX;
-                            layoutParams.y = initialY + diffY;
-                            updateLayout();
+                        if (dismissed || isUserTrackingMedia || isUserTrackingCall) return true;
+                        float dx = event.getRawX() - startX;
+                        float dy = event.getRawY() - startY;
+                        boolean swipingOutward = (isDockedLeft && dx <= -dismissThreshold)
+                                || (!isDockedLeft && dx >= dismissThreshold);
+                        if (swipingOutward && Math.abs(dx) > Math.abs(dy) * 1.3f) {
+                            dismissed = true;
+                            preferenceManager.performHapticFeedback(layoutExpanded, context);
+                            collapse();
+                            return true;
                         }
                         return true;
 
                     case MotionEvent.ACTION_UP:
-                        preferenceManager.saveFloatingPosition(layoutParams.x, layoutParams.y);
+                    case MotionEvent.ACTION_CANCEL:
+                        resetAutoHideTimer();
                         return true;
                 }
                 return false;
@@ -316,31 +397,105 @@ public class FloatingViewManager implements VolumeManager.OnVolumeChangeListener
     }
 
     private void snapToEdge() {
-        if (layoutParams == null) return;
+        if (layoutParams == null || !isAttached) return;
+        cancelSnapAnimator();
+
         int screenWidth = getScreenWidth();
-        int bubbleWidth = (layoutBubble != null && layoutBubble.getWidth() > 0)
-                ? layoutBubble.getWidth()
-                : dpToPx(preferenceManager.getBubbleWidthDp());
+        int bubbleWidth = dpToPx(preferenceManager.getBubbleWidthDp());
+        isDockedLeft = (layoutParams.x + (bubbleWidth / 2)) < (screenWidth / 2);
+        preferenceManager.setDockedLeft(isDockedLeft);
 
-        int middle = screenWidth / 2;
-        int targetX = (layoutParams.x < middle) ? dpToPx(8) : (screenWidth - bubbleWidth - dpToPx(8));
+        if (layoutBubble != null) {
+            layoutBubble.setBackgroundResource(preferenceManager.getBubbleDrawableRes());
+        }
 
-        ValueAnimator animator = ValueAnimator.ofInt(layoutParams.x, targetX);
-        animator.setDuration(220);
-        animator.setInterpolator(new DecelerateInterpolator());
-        animator.addUpdateListener(animation -> {
-            if (isAttached && !isExpanded) {
-                layoutParams.x = (int) animation.getAnimatedValue();
+        int targetX = getEdgeTargetX(isDockedLeft, screenWidth, bubbleWidth);
+        if (!areAnimationsEnabled() || layoutParams.x == targetX) {
+            layoutParams.x = targetX;
+            updateLayout();
+            preferenceManager.saveFloatingPosition(layoutParams.x, layoutParams.y);
+            return;
+        }
+
+        snapAnimator = ValueAnimator.ofInt(layoutParams.x, targetX);
+        snapAnimator.setDuration(200);
+        snapAnimator.setInterpolator(new DecelerateInterpolator());
+        snapAnimator.addUpdateListener(anim -> {
+            if (isAttached && !isExpanded && layoutParams != null) {
+                layoutParams.x = (int) anim.getAnimatedValue();
                 updateLayout();
             }
         });
-        animator.addListener(new android.animation.AnimatorListenerAdapter() {
+        snapAnimator.addListener(new AnimatorListenerAdapter() {
             @Override
-            public void onAnimationEnd(android.animation.Animator animation) {
-                preferenceManager.saveFloatingPosition(layoutParams.x, layoutParams.y);
+            public void onAnimationEnd(Animator animation) {
+                if (layoutParams != null) {
+                    preferenceManager.saveFloatingPosition(layoutParams.x, layoutParams.y);
+                }
+                snapAnimator = null;
             }
         });
-        animator.start();
+        snapAnimator.start();
+    }
+
+    private void cancelSnapAnimator() {
+        if (snapAnimator != null) {
+            snapAnimator.cancel();
+            snapAnimator = null;
+        }
+    }
+
+    private void resetAutoHideTimer() {
+        mainHandler.removeCallbacks(autoHideRunnable);
+        if (isExpanded && preferenceManager.isAutoHideEnabled()
+                && !isUserTrackingMedia && !isUserTrackingCall) {
+            mainHandler.postDelayed(autoHideRunnable, AUTO_HIDE_DELAY_MS);
+        }
+    }
+
+    private void cancelAutoHideTimer() {
+        mainHandler.removeCallbacks(autoHideRunnable);
+    }
+
+    private int getEdgeTargetX(boolean dockLeft, int screenWidth, int handleWidth) {
+        boolean isEdgeMode = (preferenceManager.getBubbleShape() == PreferenceManager.SHAPE_PILL);
+        int edgeMargin = isEdgeMode ? 0 : dpToPx(8);
+        return dockLeft ? edgeMargin : Math.max(0, screenWidth - handleWidth - edgeMargin);
+    }
+
+    private int clampY(int y, int screenHeight, int viewHeight) {
+        int topSafe = getTopSafeInset() + dpToPx(8);
+        int bottomSafe = getBottomSafeInset() + dpToPx(12);
+        int maxY = Math.max(topSafe, screenHeight - viewHeight - bottomSafe);
+        return Math.max(topSafe, Math.min(y, maxY));
+    }
+
+    private int getTopSafeInset() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && windowManager != null) {
+            try {
+                WindowMetrics metrics = windowManager.getCurrentWindowMetrics();
+                Insets insets = metrics.getWindowInsets().getInsetsIgnoringVisibility(
+                        WindowInsets.Type.statusBars() | WindowInsets.Type.displayCutout()
+                );
+                return insets.top;
+            } catch (Exception ignored) {
+            }
+        }
+        return dpToPx(24);
+    }
+
+    private int getBottomSafeInset() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && windowManager != null) {
+            try {
+                WindowMetrics metrics = windowManager.getCurrentWindowMetrics();
+                Insets insets = metrics.getWindowInsets().getInsetsIgnoringVisibility(
+                        WindowInsets.Type.navigationBars()
+                );
+                return insets.bottom;
+            } catch (Exception ignored) {
+            }
+        }
+        return dpToPx(16);
     }
 
     private int getScreenWidth() {
@@ -367,35 +522,52 @@ public class FloatingViewManager implements VolumeManager.OnVolumeChangeListener
         return Math.round(dp * context.getResources().getDisplayMetrics().density);
     }
 
-    private void setupMediaControls() {
-        if (seekbarFloatingMedia != null) {
-            seekbarFloatingMedia.setMax(volumeManager.getMaxMediaVolume());
-            seekbarFloatingMedia.setProgress(volumeManager.getMediaVolume());
+    private boolean areAnimationsEnabled() {
+        try {
+            float scale = Settings.Global.getFloat(
+                    context.getContentResolver(),
+                    Settings.Global.ANIMATOR_DURATION_SCALE,
+                    1.0f
+            );
+            return scale > 0f;
+        } catch (Exception e) {
+            return true;
+        }
+    }
 
-            seekbarFloatingMedia.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+    private void setupMediaControls() {
+        if (vbarFloatingMedia != null) {
+            vbarFloatingMedia.setMax(volumeManager.getMaxMediaVolume());
+            vbarFloatingMedia.setProgress(volumeManager.getMediaVolume(), false);
+
+            vbarFloatingMedia.setOnVolumeBarChangeListener(new VerticalVolumeBar.OnVolumeBarChangeListener() {
                 @Override
-                public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                public void onProgressChanged(VerticalVolumeBar bar, int progress, boolean fromUser) {
                     if (fromUser) {
                         volumeManager.setMediaVolume(progress, false);
+                        resetAutoHideTimer();
                     }
                 }
 
                 @Override
-                public void onStartTrackingTouch(SeekBar seekBar) {
-                    isUserTrackingMediaSeekBar = true;
-                    if (seekBar.getParent() != null) {
-                        seekBar.getParent().requestDisallowInterceptTouchEvent(true);
-                    }
+                public void onStartTrackingTouch(VerticalVolumeBar bar) {
+                    isUserTrackingMedia = true;
+                    cancelAutoHideTimer();
                 }
 
                 @Override
-                public void onStopTrackingTouch(SeekBar seekBar) {
-                    isUserTrackingMediaSeekBar = false;
-                    if (seekBar.getParent() != null) {
-                        seekBar.getParent().requestDisallowInterceptTouchEvent(false);
-                    }
-                    volumeManager.setMediaVolume(seekBar.getProgress(), false);
+                public void onStopTrackingTouch(VerticalVolumeBar bar) {
+                    isUserTrackingMedia = false;
+                    resetAutoHideTimer();
                 }
+            });
+        }
+
+        if (btnFloatingStepUp != null) {
+            btnFloatingStepUp.setOnClickListener(v -> {
+                preferenceManager.performHapticFeedback(v, context);
+                volumeManager.stepMediaVolumeUp();
+                resetAutoHideTimer();
             });
         }
 
@@ -403,18 +575,15 @@ public class FloatingViewManager implements VolumeManager.OnVolumeChangeListener
             btnFloatingStepDown.setOnClickListener(v -> {
                 preferenceManager.performHapticFeedback(v, context);
                 volumeManager.stepMediaVolumeDown();
+                resetAutoHideTimer();
             });
         }
-        if (btnFloatingStepUp != null) {
-            btnFloatingStepUp.setOnClickListener(v -> {
-                preferenceManager.performHapticFeedback(v, context);
-                volumeManager.stepMediaVolumeUp();
-            });
-        }
+
         if (btnFloatingMute != null) {
             btnFloatingMute.setOnClickListener(v -> {
                 preferenceManager.performHapticFeedback(v, context);
                 volumeManager.toggleMediaMute();
+                resetAutoHideTimer();
             });
         }
 
@@ -424,63 +593,36 @@ public class FloatingViewManager implements VolumeManager.OnVolumeChangeListener
                 collapse();
             });
         }
-
-        if (btnFloatingOpenApp != null) {
-            btnFloatingOpenApp.setOnClickListener(v -> {
-                preferenceManager.performHapticFeedback(v, context);
-                collapse();
-                Intent intent = new Intent(context, MainActivity.class);
-                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-                context.startActivity(intent);
-            });
-        }
     }
 
     private void setupCallControls() {
-        if (seekbarFloatingCall != null) {
-            int max = volumeManager.getMaxVoiceCallVolume();
-            int cur = volumeManager.getVoiceCallVolume();
-            seekbarFloatingCall.setMax(max);
-            seekbarFloatingCall.setProgress(cur);
+        if (vbarFloatingCall != null) {
+            vbarFloatingCall.setMax(volumeManager.getMaxVoiceCallVolume());
+            vbarFloatingCall.setProgress(volumeManager.getVoiceCallVolume(), false);
 
-            seekbarFloatingCall.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            vbarFloatingCall.setOnVolumeBarChangeListener(new VerticalVolumeBar.OnVolumeBarChangeListener() {
                 @Override
-                public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                public void onProgressChanged(VerticalVolumeBar bar, int progress, boolean fromUser) {
                     if (fromUser) {
-                        boolean success = volumeManager.setVoiceCallVolume(progress);
-                        if (!success) {
-                            seekBar.setProgress(volumeManager.getVoiceCallVolume());
-                            if (!volumeManager.isVoiceCallActive()) {
-                                Toast.makeText(context, R.string.call_inactive_hint, Toast.LENGTH_SHORT).show();
-                            }
+                        boolean ok = volumeManager.setVoiceCallVolume(progress);
+                        if (!ok) {
+                            bar.setProgress(volumeManager.getVoiceCallVolume(), true);
+                            showCallRestrictionToast();
                         }
+                        resetAutoHideTimer();
                     }
                 }
 
                 @Override
-                public void onStartTrackingTouch(SeekBar seekBar) {
-                    isUserTrackingCallSeekBar = true;
-                    if (seekBar.getParent() != null) {
-                        seekBar.getParent().requestDisallowInterceptTouchEvent(true);
-                    }
+                public void onStartTrackingTouch(VerticalVolumeBar bar) {
+                    isUserTrackingCall = true;
+                    cancelAutoHideTimer();
                 }
 
                 @Override
-                public void onStopTrackingTouch(SeekBar seekBar) {
-                    isUserTrackingCallSeekBar = false;
-                    if (seekBar.getParent() != null) {
-                        seekBar.getParent().requestDisallowInterceptTouchEvent(false);
-                    }
-                }
-            });
-        }
-
-        if (btnFloatingCallStepDown != null) {
-            btnFloatingCallStepDown.setOnClickListener(v -> {
-                preferenceManager.performHapticFeedback(v, context);
-                boolean success = volumeManager.stepVoiceCallVolumeDown();
-                if (!success && !volumeManager.isVoiceCallActive()) {
-                    Toast.makeText(context, R.string.call_inactive_hint, Toast.LENGTH_SHORT).show();
+                public void onStopTrackingTouch(VerticalVolumeBar bar) {
+                    isUserTrackingCall = false;
+                    resetAutoHideTimer();
                 }
             });
         }
@@ -488,105 +630,213 @@ public class FloatingViewManager implements VolumeManager.OnVolumeChangeListener
         if (btnFloatingCallStepUp != null) {
             btnFloatingCallStepUp.setOnClickListener(v -> {
                 preferenceManager.performHapticFeedback(v, context);
-                boolean success = volumeManager.stepVoiceCallVolumeUp();
-                if (!success && !volumeManager.isVoiceCallActive()) {
-                    Toast.makeText(context, R.string.call_inactive_hint, Toast.LENGTH_SHORT).show();
+                if (!volumeManager.stepVoiceCallVolumeUp()) {
+                    showCallRestrictionToast();
                 }
+                resetAutoHideTimer();
+            });
+        }
+
+        if (btnFloatingCallStepDown != null) {
+            btnFloatingCallStepDown.setOnClickListener(v -> {
+                preferenceManager.performHapticFeedback(v, context);
+                if (!volumeManager.stepVoiceCallVolumeDown()) {
+                    showCallRestrictionToast();
+                }
+                resetAutoHideTimer();
             });
         }
     }
 
+    private void showCallRestrictionToast() {
+        int msgRes = volumeManager.isVoiceCallActive()
+                ? R.string.call_restricted_hint
+                : R.string.call_inactive_hint;
+        Toast.makeText(context, msgRes, Toast.LENGTH_SHORT).show();
+    }
+
+    /**
+     * Keeps the primary Media pill closest to the docked screen edge so it is
+     * always easiest to reach with one hand when the companion Call pill appears.
+     */
+    private void applyPillEdgeOrdering() {
+        if (layoutExpanded == null || layoutFloatingCallSection == null || layoutFloatingMediaSection == null) {
+            return;
+        }
+        int gapPx = context.getResources().getDimensionPixelSize(R.dimen.floating_pill_gap);
+        LinearLayout.LayoutParams callLp = (LinearLayout.LayoutParams) layoutFloatingCallSection.getLayoutParams();
+        LinearLayout.LayoutParams mediaLp = (LinearLayout.LayoutParams) layoutFloatingMediaSection.getLayoutParams();
+
+        layoutExpanded.removeAllViews();
+        if (isDockedLeft) {
+            // Left edge: [Media] [Call]
+            mediaLp.setMargins(0, 0, isCallModeVisible ? gapPx : 0, 0);
+            callLp.setMargins(0, 0, 0, 0);
+            layoutExpanded.addView(layoutFloatingMediaSection, mediaLp);
+            layoutExpanded.addView(layoutFloatingCallSection, callLp);
+        } else {
+            // Right edge: [Call] [Media]
+            callLp.setMargins(0, 0, isCallModeVisible ? gapPx : 0, 0);
+            mediaLp.setMargins(0, 0, 0, 0);
+            layoutExpanded.addView(layoutFloatingCallSection, callLp);
+            layoutExpanded.addView(layoutFloatingMediaSection, mediaLp);
+        }
+    }
+
     public void expand() {
-        if (!isAttached || isExpanded || layoutBubble == null || layoutExpanded == null) return;
+        if (!isAttached || isExpanded || isAnimating || layoutBubble == null || layoutExpanded == null) return;
+        cancelSnapAnimator();
         isExpanded = true;
+
+        volumeManager.checkVolumeChanges();
+        volumeManager.checkCallStateChange();
+        updateCallModeVisibility(volumeManager.isVoiceCallActive(), false);
+        applyPillEdgeOrdering();
+        updateMediaUIState(
+                volumeManager.getMediaVolume(),
+                volumeManager.getMaxMediaVolume(),
+                volumeManager.getMediaVolumePercent()
+        );
+        updateCallUIState(volumeManager.getVoiceCallVolume(), volumeManager.getMaxVoiceCallVolume());
 
         int screenWidth = getScreenWidth();
         int screenHeight = getScreenHeight();
-        int cardWidth = dpToPx(310);
 
+        layoutBubble.animate().cancel();
+        layoutExpanded.animate().cancel();
         layoutBubble.setVisibility(View.GONE);
         layoutExpanded.setVisibility(View.VISIBLE);
 
-        // Smooth scale and fade transition
-        layoutExpanded.setAlpha(0f);
-        layoutExpanded.setScaleX(0.88f);
-        layoutExpanded.setScaleY(0.88f);
-        layoutExpanded.animate()
-                .alpha(1f)
-                .scaleX(1f)
-                .scaleY(1f)
-                .setDuration(180)
-                .setInterpolator(new DecelerateInterpolator())
-                .start();
+        updateExpandedWindowBounds(screenWidth, screenHeight);
 
-        // Measure card dimensions
+        if (areAnimationsEnabled()) {
+            float startX = isDockedLeft ? -dpToPx(20) : dpToPx(20);
+            layoutExpanded.setAlpha(0f);
+            layoutExpanded.setTranslationX(startX);
+            layoutExpanded.setScaleX(0.95f);
+            layoutExpanded.setScaleY(0.95f);
+            isAnimating = true;
+            layoutExpanded.animate()
+                    .alpha(1f)
+                    .translationX(0f)
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .setDuration(180)
+                    .setInterpolator(new DecelerateInterpolator())
+                    .withEndAction(() -> {
+                        isAnimating = false;
+                        resetAutoHideTimer();
+                    })
+                    .start();
+        } else {
+            layoutExpanded.setAlpha(1f);
+            layoutExpanded.setTranslationX(0f);
+            layoutExpanded.setScaleX(1f);
+            layoutExpanded.setScaleY(1f);
+            resetAutoHideTimer();
+        }
+    }
+
+    private void updateExpandedWindowBounds(int screenWidth, int screenHeight) {
+        if (floatingRootView == null || layoutParams == null) return;
+
+        applyPillEdgeOrdering();
         floatingRootView.measure(
-                View.MeasureSpec.makeMeasureSpec(cardWidth, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+                View.MeasureSpec.makeMeasureSpec(screenWidth, View.MeasureSpec.AT_MOST),
+                View.MeasureSpec.makeMeasureSpec(screenHeight, View.MeasureSpec.AT_MOST)
         );
-        int cardHeight = floatingRootView.getMeasuredHeight();
-        if (cardHeight <= 0) {
-            cardHeight = dpToPx(400);
+        int pillW = floatingRootView.getMeasuredWidth();
+        int pillH = floatingRootView.getMeasuredHeight();
+        if (pillW <= 0) {
+            pillW = context.getResources().getDimensionPixelSize(R.dimen.floating_pill_width);
+        }
+        if (pillH <= 0) {
+            pillH = dpToPx(270);
         }
 
-        layoutParams.width = cardWidth;
-        layoutParams.height = cardHeight;
+        int edgePad = dpToPx(10);
+        layoutParams.width = pillW;
+        layoutParams.height = pillH;
+        layoutParams.x = isDockedLeft
+                ? edgePad
+                : Math.max(edgePad, screenWidth - pillW - edgePad);
+        layoutParams.y = clampY(layoutParams.y, screenHeight, pillH);
 
-        // Horizontally clamp to screen
-        if (layoutParams.x + cardWidth > screenWidth - dpToPx(10)) {
-            layoutParams.x = Math.max(dpToPx(10), screenWidth - cardWidth - dpToPx(10));
-        }
-        // Vertically clamp to screen
-        if (layoutParams.y + cardHeight > screenHeight - dpToPx(20)) {
-            layoutParams.y = Math.max(dpToPx(20), screenHeight - cardHeight - dpToPx(20));
-        }
-
-        if (floatingRootView != null) {
-            floatingRootView.requestLayout();
-        }
+        floatingRootView.requestLayout();
         updateLayout();
-
-        updateMediaUIState(volumeManager.getMediaVolume(), volumeManager.getMaxMediaVolume(), volumeManager.getMediaVolumePercent());
-        updateCallUIState(volumeManager.getVoiceCallVolume(), volumeManager.getMaxVoiceCallVolume());
     }
 
     public void collapse() {
-        if (!isAttached || !isExpanded || layoutBubble == null || layoutExpanded == null) return;
+        cancelAutoHideTimer();
+        if (!isAttached || !isExpanded || isAnimating || layoutBubble == null || layoutExpanded == null) return;
         isExpanded = false;
 
         final int bubbleWidth = dpToPx(preferenceManager.getBubbleWidthDp());
         final int bubbleHeight = dpToPx(preferenceManager.getBubbleHeightDp());
 
-        layoutExpanded.animate()
-                .alpha(0f)
-                .scaleX(0.88f)
-                .scaleY(0.88f)
-                .setDuration(150)
-                .withEndAction(() -> {
-                    layoutExpanded.setVisibility(View.GONE);
-                    layoutBubble.setVisibility(View.VISIBLE);
-                    layoutBubble.setAlpha(0f);
-                    layoutBubble.setScaleX(0.85f);
-                    layoutBubble.setScaleY(0.85f);
-                    layoutBubble.animate()
-                            .alpha(preferenceManager.getBubbleOpacity())
-                            .scaleX(1f)
-                            .scaleY(1f)
-                            .setDuration(160)
-                            .start();
+        Runnable finishCollapse = () -> {
+            isAnimating = false;
+            if (!isAttached || layoutParams == null) return;
 
-                    layoutParams.width = bubbleWidth;
-                    layoutParams.height = bubbleHeight;
+            layoutExpanded.setVisibility(View.GONE);
+            layoutExpanded.setTranslationX(0f);
+            layoutBubble.setBackgroundResource(preferenceManager.getBubbleDrawableRes());
+            layoutBubble.setVisibility(View.VISIBLE);
 
-                    if (floatingRootView != null) {
-                        floatingRootView.requestLayout();
-                    }
-                    updateLayout();
-                    snapToEdge();
-                })
-                .start();
+            int screenWidth = getScreenWidth();
+            int screenHeight = getScreenHeight();
+            layoutParams.width = bubbleWidth;
+            layoutParams.height = bubbleHeight;
+            layoutParams.x = getEdgeTargetX(isDockedLeft, screenWidth, bubbleWidth);
+            layoutParams.y = clampY(layoutParams.y, screenHeight, bubbleHeight);
 
-        updateMediaUIState(volumeManager.getMediaVolume(), volumeManager.getMaxMediaVolume(), volumeManager.getMediaVolumePercent());
+            floatingRootView.requestLayout();
+            updateLayout();
+
+            if (areAnimationsEnabled()) {
+                layoutBubble.setAlpha(0f);
+                layoutBubble.setScaleX(0.9f);
+                layoutBubble.setScaleY(0.9f);
+                layoutBubble.animate()
+                        .alpha(preferenceManager.getBubbleOpacity())
+                        .scaleX(1f)
+                        .scaleY(1f)
+                        .setDuration(140)
+                        .setInterpolator(new DecelerateInterpolator())
+                        .start();
+            } else {
+                layoutBubble.setAlpha(preferenceManager.getBubbleOpacity());
+                layoutBubble.setScaleX(1f);
+                layoutBubble.setScaleY(1f);
+            }
+        };
+
+        layoutExpanded.animate().cancel();
+        if (areAnimationsEnabled()) {
+            float endX = isDockedLeft ? -dpToPx(18) : dpToPx(18);
+            isAnimating = true;
+            layoutExpanded.animate()
+                    .alpha(0f)
+                    .translationX(endX)
+                    .scaleX(0.95f)
+                    .scaleY(0.95f)
+                    .setDuration(140)
+                    .setInterpolator(new DecelerateInterpolator())
+                    .withEndAction(finishCollapse)
+                    .start();
+        } else {
+            finishCollapse.run();
+        }
+    }
+
+    private void updateCallModeVisibility(boolean callActive, boolean resizeIfExpanded) {
+        isCallModeVisible = callActive;
+        if (layoutFloatingCallSection != null) {
+            layoutFloatingCallSection.setVisibility(callActive ? View.VISIBLE : View.GONE);
+        }
+        if (resizeIfExpanded && isExpanded && isAttached) {
+            updateExpandedWindowBounds(getScreenWidth(), getScreenHeight());
+        }
     }
 
     public void show() {
@@ -595,6 +845,7 @@ public class FloatingViewManager implements VolumeManager.OnVolumeChangeListener
                 windowManager.addView(floatingRootView, layoutParams);
                 isAttached = true;
                 volumeManager.addListener(this);
+                volumeManager.addCallStateListener(this);
             } catch (Exception e) {
                 Log.e(TAG, "Failed to add floating view to WindowManager", e);
                 isAttached = false;
@@ -603,14 +854,22 @@ public class FloatingViewManager implements VolumeManager.OnVolumeChangeListener
     }
 
     public void hide() {
+        cancelAutoHideTimer();
+        cancelSnapAnimator();
+        if (layoutExpanded != null) layoutExpanded.animate().cancel();
+        if (layoutBubble != null) layoutBubble.animate().cancel();
+
         if (isAttached && floatingRootView != null && windowManager != null) {
             try {
                 volumeManager.removeListener(this);
+                volumeManager.removeCallStateListener(this);
                 windowManager.removeView(floatingRootView);
             } catch (Exception e) {
                 Log.e(TAG, "Failed to remove floating view from WindowManager", e);
             } finally {
                 isAttached = false;
+                isAnimating = false;
+                isExpanded = false;
                 if (dismissListener != null) {
                     dismissListener.onDismiss();
                 }
@@ -623,7 +882,7 @@ public class FloatingViewManager implements VolumeManager.OnVolumeChangeListener
     }
 
     private void updateLayout() {
-        if (isAttached && floatingRootView != null && windowManager != null) {
+        if (isAttached && floatingRootView != null && windowManager != null && layoutParams != null) {
             try {
                 windowManager.updateViewLayout(floatingRootView, layoutParams);
             } catch (Exception e) {
@@ -636,73 +895,50 @@ public class FloatingViewManager implements VolumeManager.OnVolumeChangeListener
         boolean isMuted = volumeManager.isMediaMuted();
         int displayPercent = isMuted ? 0 : percent;
         int displayVolume = isMuted ? 0 : current;
+        int iconRes = isMuted
+                ? R.drawable.ic_volume_mute
+                : (displayPercent > 55 ? R.drawable.ic_volume_up : R.drawable.ic_volume_down);
 
         if (tvBubblePercent != null) {
-            tvBubblePercent.setText(displayPercent + "%");
+            tvBubblePercent.setText(String.valueOf(displayPercent));
         }
-        int iconRes = isMuted ? R.drawable.ic_volume_mute : (displayPercent > 60 ? R.drawable.ic_volume_up : R.drawable.ic_volume_down);
-
         if (ivBubbleIcon != null) {
             ivBubbleIcon.setImageResource(iconRes);
+            ivBubbleIcon.setColorFilter(
+                    ContextCompat.getColor(themedContext, isMuted ? R.color.danger : R.color.text_primary)
+            );
         }
-        if (ivHeaderIcon != null) {
-            ivHeaderIcon.setImageResource(iconRes);
-        }
-
-        if (tvFloatingPercent != null) {
-            tvFloatingPercent.setText(displayPercent + "%");
-        }
-        if (seekbarFloatingMedia != null) {
-            seekbarFloatingMedia.setMax(max);
-            if (!isUserTrackingMediaSeekBar && seekbarFloatingMedia.getProgress() != displayVolume) {
-                seekbarFloatingMedia.setProgress(displayVolume);
+        if (vbarFloatingMedia != null) {
+            vbarFloatingMedia.setMax(max);
+            vbarFloatingMedia.setMuted(isMuted);
+            if (!isUserTrackingMedia) {
+                vbarFloatingMedia.setProgress(displayVolume, isExpanded);
             }
         }
         if (btnFloatingMute != null) {
-            if (isMuted) {
-                btnFloatingMute.setText(R.string.btn_unmute);
-                btnFloatingMute.setIcon(ContextCompat.getDrawable(themedContext, R.drawable.ic_volume_up));
-                btnFloatingMute.setStrokeColorResource(R.color.danger);
-                btnFloatingMute.setTextColor(ContextCompat.getColor(themedContext, R.color.danger));
-                btnFloatingMute.setIconTintResource(R.color.danger);
-            } else {
-                btnFloatingMute.setText(R.string.btn_mute);
-                btnFloatingMute.setIcon(ContextCompat.getDrawable(themedContext, R.drawable.ic_volume_mute));
-                btnFloatingMute.setStrokeColorResource(R.color.card_stroke);
-                btnFloatingMute.setTextColor(ContextCompat.getColor(themedContext, R.color.text_primary));
-                btnFloatingMute.setIconTintResource(R.color.text_secondary);
-            }
+            btnFloatingMute.setImageResource(iconRes);
+            btnFloatingMute.setContentDescription(
+                    context.getString(isMuted ? R.string.btn_unmute : R.string.btn_mute)
+            );
+            btnFloatingMute.setBackgroundResource(
+                    isMuted ? R.drawable.bg_floating_icon_muted : R.drawable.bg_floating_icon_circle
+            );
+            btnFloatingMute.setColorFilter(
+                    ContextCompat.getColor(themedContext, isMuted ? R.color.danger : R.color.text_primary)
+            );
+        }
+        if (layoutBubble != null) {
+            String desc = context.getString(R.string.floating_handle_desc)
+                    + " " + (isMuted ? context.getString(R.string.state_muted) : (displayPercent + "%"));
+            layoutBubble.setContentDescription(desc);
         }
     }
 
     private void updateCallUIState(int current, int max) {
-        boolean callActive = volumeManager.isVoiceCallActive();
-        int percent = (max > 0) ? (int) Math.round(((double) current / max) * 100) : 0;
-
-        if (tvFloatingCallStatus != null) {
-            if (callActive) {
-                tvFloatingCallStatus.setText(context.getString(R.string.call_in_progress) + " (" + percent + "%)");
-                tvFloatingCallStatus.setTextColor(ContextCompat.getColor(themedContext, R.color.secondary));
-            } else {
-                tvFloatingCallStatus.setText(percent + "%");
-                tvFloatingCallStatus.setTextColor(ContextCompat.getColor(themedContext, R.color.text_secondary));
-            }
-        }
-
-        if (tvFloatingCallHint != null) {
-            if (callActive) {
-                tvFloatingCallHint.setText(R.string.call_in_progress);
-                tvFloatingCallHint.setTextColor(ContextCompat.getColor(themedContext, R.color.secondary));
-            } else {
-                tvFloatingCallHint.setText(R.string.call_inactive_label);
-                tvFloatingCallHint.setTextColor(ContextCompat.getColor(themedContext, R.color.text_muted));
-            }
-        }
-
-        if (seekbarFloatingCall != null) {
-            seekbarFloatingCall.setMax(max);
-            if (!isUserTrackingCallSeekBar && seekbarFloatingCall.getProgress() != current) {
-                seekbarFloatingCall.setProgress(current);
+        if (vbarFloatingCall != null) {
+            vbarFloatingCall.setMax(max);
+            if (!isUserTrackingCall) {
+                vbarFloatingCall.setProgress(current, isExpanded);
             }
         }
     }
@@ -710,14 +946,31 @@ public class FloatingViewManager implements VolumeManager.OnVolumeChangeListener
     @Override
     public void onMediaVolumeChanged(int currentVolume, int maxVolume, int percent) {
         if (floatingRootView != null) {
-            floatingRootView.post(() -> updateMediaUIState(currentVolume, maxVolume, percent));
+            floatingRootView.post(() -> {
+                updateMediaUIState(currentVolume, maxVolume, percent);
+                if (isExpanded) resetAutoHideTimer();
+            });
         }
     }
 
     @Override
     public void onStreamVolumeChanged(int streamType, int currentVolume, int maxVolume) {
         if (streamType == AudioManager.STREAM_VOICE_CALL && floatingRootView != null) {
-            floatingRootView.post(() -> updateCallUIState(currentVolume, maxVolume));
+            floatingRootView.post(() -> {
+                updateCallUIState(currentVolume, maxVolume);
+                if (isExpanded) resetAutoHideTimer();
+            });
+        }
+    }
+
+    @Override
+    public void onCallStateChanged(boolean isCallActive) {
+        if (floatingRootView != null) {
+            floatingRootView.post(() -> {
+                updateCallModeVisibility(isCallActive, true);
+                updateCallUIState(volumeManager.getVoiceCallVolume(), volumeManager.getMaxVoiceCallVolume());
+                if (isExpanded) resetAutoHideTimer();
+            });
         }
     }
 

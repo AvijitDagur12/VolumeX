@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Small-screen / compact phone tuning -->
+    <dimen name="screen_padding_horizontal">14dp</dimen>
+    <dimen name="mixer_bar_width">36dp</dimen>
+    <dimen name="mixer_bar_height">180dp</dimen>
+    <dimen name="floating_pill_track_height">128dp</dimen>
+</resources>

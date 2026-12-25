@@ -6,309 +6,206 @@
     android:layout_height="wrap_content"
     android:background="@android:color/transparent">
 
-    <!-- Collapsed Draggable Bubble View (Dynamic Shape: Circle / Squircle / Pill) -->
-    <LinearLayout
+    <!-- ================= COLLAPSED MINIMAL EDGE HANDLE ================= -->
+    <FrameLayout
         android:id="@+id/layout_bubble"
-        android:layout_width="62dp"
-        android:layout_height="62dp"
-        android:background="@drawable/bg_floating_bubble_circle"
+        android:layout_width="22dp"
+        android:layout_height="72dp"
+        android:background="@drawable/bg_edge_handle_right"
         android:clickable="true"
-        android:elevation="14dp"
+        android:contentDescription="@string/floating_handle_desc"
         android:focusable="true"
-        android:gravity="center"
-        android:orientation="vertical"
         android:visibility="visible">
 
-        <ImageView
-            android:id="@+id/iv_bubble_icon"
-            android:layout_width="22dp"
-            android:layout_height="22dp"
-            android:contentDescription="@string/floating_title"
-            android:src="@drawable/ic_volume_up"
-            app:tint="@color/white" />
-
-        <TextView
-            android:id="@+id/tv_bubble_percent"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:fontFamily="sans-serif-black"
-            android:text="50%"
-            android:textColor="@color/white"
-            android:textSize="11sp" />
-    </LinearLayout>
-
-    <!-- Expanded Floating Volume Controller Card (Subtle 90% Transparent Style) -->
-    <LinearLayout
-        android:id="@+id/layout_expanded"
-        android:layout_width="310dp"
-        android:layout_height="wrap_content"
-        android:background="@drawable/bg_floating_card_3d"
-        android:clickable="true"
-        android:elevation="0dp"
-        android:focusable="true"
-        android:orientation="vertical"
-        android:padding="16dp"
-        android:visibility="gone">
-
-        <!-- Top Header: Title, Drag handle, Open App & Close -->
+        <!-- Slim vertical grip bar (default Edge style) -->
         <LinearLayout
-            android:id="@+id/layout_floating_header"
+            android:id="@+id/layout_edge_handle_content"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:visibility="visible">
 
-            <!-- Drag Handle Area (Title + Icon) -->
-            <LinearLayout
-                android:id="@+id/layout_header_drag_area"
-                android:layout_width="0dp"
-                android:layout_height="36dp"
-                android:layout_weight="1"
-                android:clickable="true"
-                android:focusable="true"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <ImageView
-                    android:id="@+id/iv_floating_header_icon"
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
-                    android:contentDescription="@string/floating_title"
-                    android:src="@drawable/ic_volume_up"
-                    app:tint="@color/primary" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:fontFamily="sans-serif-black"
-                    android:text="@string/floating_title"
-                    android:textColor="@color/text_primary"
-                    android:textSize="14sp" />
-            </LinearLayout>
-
-            <!-- Open Full App Action -->
-            <ImageButton
-                android:id="@+id/btn_floating_open_app"
-                android:layout_width="32dp"
+            <View
+                android:id="@+id/view_edge_grip"
+                android:layout_width="3dp"
                 android:layout_height="32dp"
-                android:layout_marginEnd="6dp"
-                android:background="@drawable/bg_icon_button"
-                android:contentDescription="@string/open_app"
-                android:scaleType="centerInside"
-                android:src="@drawable/ic_open_app"
-                app:tint="@color/text_secondary" />
-
-            <!-- Close Expanded Panel Action -->
-            <ImageButton
-                android:id="@+id/btn_floating_close"
-                android:layout_width="32dp"
-                android:layout_height="32dp"
-                android:background="@drawable/bg_icon_button"
-                android:contentDescription="@string/close"
-                android:scaleType="centerInside"
-                android:src="@drawable/ic_close"
-                app:tint="@color/text_secondary" />
+                android:background="@drawable/bg_handle_grip" />
         </LinearLayout>
 
-        <!-- ================= MEDIA VOLUME SECTION ================= -->
+        <!-- Compact icon-only Circle / Rounded handle style -->
         <LinearLayout
+            android:id="@+id/layout_bubble_content"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:visibility="gone">
 
             <ImageView
+                android:id="@+id/iv_bubble_icon"
                 android:layout_width="18dp"
                 android:layout_height="18dp"
-                android:contentDescription="@string/floating_media_label"
-                android:src="@drawable/ic_music"
-                app:tint="@color/secondary" />
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_volume_up"
+                app:tint="@color/text_primary" />
 
             <TextView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:layout_weight="1"
-                android:fontFamily="sans-serif-medium"
-                android:text="@string/floating_media_label"
-                android:textColor="@color/text_primary"
-                android:textSize="13sp" />
-
-            <TextView
-                android:id="@+id/tv_floating_percent"
+                android:id="@+id/tv_bubble_percent"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:fontFamily="sans-serif-black"
-                android:text="50%"
-                android:textColor="@color/primary_light"
-                android:textSize="17sp" />
-        </LinearLayout>
-
-        <!-- Media Slider -->
-        <SeekBar
-            android:id="@+id/seekbar_floating_media"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:max="15"
-            android:maxHeight="8dp"
-            android:minHeight="8dp"
-            android:paddingHorizontal="4dp"
-            android:progressDrawable="@drawable/custom_seekbar_progress"
-            android:splitTrack="false"
-            android:thumb="@drawable/custom_seekbar_thumb" />
-
-        <!-- Media Controls: Volume Minus, Mute Toggle, Volume Plus -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:gravity="center"
-            android:orientation="horizontal">
-
-            <!-- Volume Down Button -->
-            <ImageButton
-                android:id="@+id/btn_floating_step_down"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
-                android:background="@drawable/bg_button_3d"
-                android:contentDescription="@string/step_down"
-                android:padding="8dp"
-                android:scaleType="centerInside"
-                android:src="@drawable/ic_vol_minus_3d"
-                app:tint="@color/white" />
-
-            <!-- Mute / Unmute Button -->
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_floating_mute_toggle"
-                style="@style/Widget.Material3.Button.OutlinedButton"
-                android:layout_width="0dp"
-                android:layout_height="42dp"
-                android:layout_marginHorizontal="10dp"
-                android:layout_weight="1"
-                android:paddingHorizontal="8dp"
-                android:text="@string/btn_mute"
-                android:textColor="@color/text_primary"
-                android:textSize="12sp"
-                app:cornerRadius="12dp"
-                app:icon="@drawable/ic_volume_mute"
-                app:iconGravity="textStart"
-                app:iconTint="@color/text_secondary"
-                app:strokeColor="@color/card_stroke" />
-
-            <!-- Volume Up Button -->
-            <ImageButton
-                android:id="@+id/btn_floating_step_up"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
-                android:background="@drawable/bg_button_3d"
-                android:contentDescription="@string/step_up"
-                android:padding="8dp"
-                android:scaleType="centerInside"
-                android:src="@drawable/ic_vol_plus_3d"
-                app:tint="@color/white" />
-        </LinearLayout>
-
-        <!-- Subtle Divider Line -->
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:layout_marginVertical="12dp"
-            android:background="@color/card_stroke" />
-
-        <!-- ================= VOICE CALL VOLUME SECTION ================= -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <ImageView
-                android:id="@+id/iv_floating_call_icon"
-                android:layout_width="16dp"
-                android:layout_height="16dp"
-                android:contentDescription="@string/floating_call_label"
-                android:src="@drawable/ic_call"
-                app:tint="@color/secondary" />
-
-            <TextView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:layout_weight="1"
                 android:fontFamily="sans-serif-medium"
-                android:text="@string/floating_call_label"
-                android:textColor="@color/text_primary"
-                android:textSize="13sp" />
-
-            <TextView
-                android:id="@+id/tv_floating_call_status"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:fontFamily="sans-serif-bold"
-                android:text="80%"
-                android:textColor="@color/secondary"
-                android:textSize="13sp" />
+                android:fontFeatureSettings="tnum"
+                android:textColor="@color/text_secondary"
+                android:textSize="9sp"
+                tools:text="53" />
         </LinearLayout>
+    </FrameLayout>
 
-        <!-- Voice Call Slider -->
-        <SeekBar
-            android:id="@+id/seekbar_floating_call"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:max="5"
-            android:maxHeight="8dp"
-            android:minHeight="8dp"
-            android:paddingHorizontal="4dp"
-            android:progressDrawable="@drawable/custom_seekbar_progress"
-            android:splitTrack="false"
-            android:thumb="@drawable/custom_seekbar_thumb" />
+    <!-- ================= EXPANDED VERTICAL SYSTEM VOLUME CONTROL ================= -->
+    <!-- No app name, no logo, no title, no description, no rectangular card box -->
+    <LinearLayout
+        android:id="@+id/layout_expanded"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:visibility="gone"
+        tools:visibility="visible">
 
-        <!-- Voice Call Controls: Step Down, Status Hint, Step Up -->
+        <!-- Optional Active Call Pill (shown ONLY during real active phone/VoIP call) -->
         <LinearLayout
-            android:layout_width="match_parent"
+            android:id="@+id/layout_floating_call_section"
+            android:layout_width="@dimen/floating_call_pill_width"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <ImageButton
-                android:id="@+id/btn_floating_call_step_down"
-                android:layout_width="38dp"
-                android:layout_height="38dp"
-                android:background="@drawable/bg_button_3d"
-                android:contentDescription="@string/step_down"
-                android:padding="7dp"
-                android:scaleType="centerInside"
-                android:src="@drawable/ic_vol_minus_3d"
-                app:tint="@color/white" />
-
-            <TextView
-                android:id="@+id/tv_floating_call_hint"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginHorizontal="8dp"
-                android:layout_weight="1"
-                android:fontFamily="sans-serif"
-                android:gravity="center"
-                android:text="@string/call_inactive_label"
-                android:textColor="@color/text_muted"
-                android:textSize="11sp" />
+            android:layout_marginEnd="@dimen/floating_pill_gap"
+            android:background="@drawable/bg_floating_pill_vertical"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:paddingVertical="6dp"
+            android:visibility="gone"
+            tools:visibility="visible">
 
             <ImageButton
                 android:id="@+id/btn_floating_call_step_up"
-                android:layout_width="38dp"
-                android:layout_height="38dp"
-                android:background="@drawable/bg_button_3d"
+                android:layout_width="34dp"
+                android:layout_height="30dp"
+                android:background="@drawable/bg_floating_step_ripple"
                 android:contentDescription="@string/step_up"
                 android:padding="7dp"
                 android:scaleType="centerInside"
-                android:src="@drawable/ic_vol_plus_3d"
-                app:tint="@color/white" />
+                android:src="@drawable/ic_add"
+                app:tint="@color/text_secondary" />
+
+            <com.avijit.volumex.ui.VerticalVolumeBar
+                android:id="@+id/vbar_floating_call"
+                android:layout_width="34dp"
+                android:layout_height="@dimen/floating_pill_track_height"
+                android:layout_marginVertical="2dp"
+                android:contentDescription="@string/floating_call_label"
+                app:vvb_fillColor="@color/vbar_fill_secondary"
+                app:vvb_indicatorColor="@color/vbar_indicator"
+                app:vvb_max="5"
+                app:vvb_progress="4"
+                app:vvb_trackBorderColor="@color/vbar_track_border"
+                app:vvb_trackColor="@color/vbar_track" />
+
+            <ImageButton
+                android:id="@+id/btn_floating_call_step_down"
+                android:layout_width="34dp"
+                android:layout_height="30dp"
+                android:background="@drawable/bg_floating_step_ripple"
+                android:contentDescription="@string/step_down"
+                android:padding="7dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_remove"
+                app:tint="@color/text_secondary" />
+
+            <ImageView
+                android:id="@+id/iv_floating_call_icon"
+                android:layout_width="34dp"
+                android:layout_height="34dp"
+                android:layout_marginTop="2dp"
+                android:contentDescription="@string/floating_call_label"
+                android:padding="8dp"
+                android:src="@drawable/ic_call"
+                app:tint="@color/text_primary" />
+        </LinearLayout>
+
+        <!-- Primary Media Vertical Pill -->
+        <LinearLayout
+            android:id="@+id/layout_floating_media_section"
+            android:layout_width="@dimen/floating_pill_width"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_floating_pill_vertical"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:paddingVertical="6dp">
+
+            <!-- Minimal Step Up (+) -->
+            <ImageButton
+                android:id="@+id/btn_floating_step_up"
+                android:layout_width="36dp"
+                android:layout_height="30dp"
+                android:background="@drawable/bg_floating_step_ripple"
+                android:contentDescription="@string/step_up"
+                android:padding="7dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_add"
+                app:tint="@color/text_secondary" />
+
+            <!-- Vertical Volume Slider (Bottom = 0, Top = Max) -->
+            <com.avijit.volumex.ui.VerticalVolumeBar
+                android:id="@+id/vbar_floating_media"
+                android:layout_width="@dimen/floating_pill_track_width"
+                android:layout_height="@dimen/floating_pill_track_height"
+                android:layout_marginVertical="2dp"
+                android:contentDescription="@string/floating_media_label"
+                app:vvb_fillColor="@color/vbar_fill"
+                app:vvb_fillMutedColor="@color/vbar_fill_muted"
+                app:vvb_indicatorColor="@color/vbar_indicator"
+                app:vvb_max="15"
+                app:vvb_progress="8"
+                app:vvb_trackBorderColor="@color/vbar_track_border"
+                app:vvb_trackColor="@color/vbar_track" />
+
+            <!-- Minimal Step Down (−) -->
+            <ImageButton
+                android:id="@+id/btn_floating_step_down"
+                android:layout_width="36dp"
+                android:layout_height="30dp"
+                android:background="@drawable/bg_floating_step_ripple"
+                android:contentDescription="@string/step_down"
+                android:padding="7dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_remove"
+                app:tint="@color/text_secondary" />
+
+            <!-- Speaker Icon = Mute / Unmute Toggle -->
+            <ImageButton
+                android:id="@+id/btn_floating_mute_toggle"
+                android:layout_width="38dp"
+                android:layout_height="38dp"
+                android:layout_marginTop="2dp"
+                android:background="@drawable/bg_floating_icon_circle"
+                android:contentDescription="@string/btn_mute"
+                android:padding="9dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_volume_up"
+                app:tint="@color/text_primary" />
+
+            <!-- Tiny Collapse Affordance (tap or swipe outward to hide) -->
+            <ImageButton
+                android:id="@+id/btn_floating_close"
+                android:layout_width="36dp"
+                android:layout_height="22dp"
+                android:layout_marginTop="2dp"
+                android:background="@drawable/bg_floating_step_ripple"
+                android:contentDescription="@string/close"
+                android:padding="4dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_close"
+                app:tint="@color/text_muted" />
         </LinearLayout>
 
     </LinearLayout>

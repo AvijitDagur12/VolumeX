@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="44dp"
+    android:height="44dp"
+    android:viewportWidth="44"
+    android:viewportHeight="44">
+
+    <!-- Left Harmonic Bar -->
+    <path
+        android:pathData="M6.5,17.5 L6.5,26.5"
+        android:strokeWidth="2.4"
+        android:strokeColor="#FF7A828D"
+        android:strokeLineCap="round" />
+
+    <!-- Right Harmonic Bar -->
+    <path
+        android:pathData="M37.5,17.5 L37.5,26.5"
+        android:strokeWidth="2.4"
+        android:strokeColor="#FFB8BFC8"
+        android:strokeLineCap="round" />
+
+    <!-- Descending Acoustic Bar -->
+    <path
+        android:pathData="M13,13 L31,31"
+        android:strokeWidth="4.2"
+        android:strokeLineCap="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:endX="31"
+                android:endY="31"
+                android:startX="13"
+                android:startY="13"
+                android:type="linear">
+                <item android:color="#FFB8BFC8" android:offset="0" />
+                <item android:color="#FF59606A" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Ascending Precision Bar -->
+    <path
+        android:pathData="M13,31 L31,13"
+        android:strokeWidth="4.2"
+        android:strokeLineCap="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:endX="31"
+                android:endY="13"
+                android:startX="13"
+                android:startY="31"
+                android:type="linear">
+                <item android:color="#FF9BA4AF" android:offset="0" />
+                <item android:color="#FFF5F7FA" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Center Core Dot -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M22,20.2 A1.8,1.8 0 1,0 22,23.8 A1.8,1.8 0 1,0 22,20.2 Z" />
+</vector>

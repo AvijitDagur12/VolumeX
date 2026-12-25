@@ -1,30 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item
-        android:top="1dp"
-        android:bottom="0dp"
-        android:left="0dp"
-        android:right="0dp">
+    <!-- Soft outer atmospheric halo -->
+    <item>
         <shape android:shape="oval">
-            <solid android:color="#4D000000" />
+            <solid android:color="#2EFFFFFF" />
             <size
-                android:width="24dp"
-                android:height="24dp" />
+                android:width="28dp"
+                android:height="28dp" />
         </shape>
     </item>
+    <!-- Crisp subtle shadow ring -->
     <item
-        android:top="0dp"
-        android:bottom="1dp"
-        android:left="0dp"
-        android:right="0dp">
+        android:top="4dp"
+        android:bottom="4dp"
+        android:left="4dp"
+        android:right="4dp">
         <shape android:shape="oval">
-            <solid android:color="#FFFFFF" />
+            <solid android:color="@color/slider_thumb" />
             <stroke
-                android:width="4dp"
-                android:color="@color/primary" />
+                android:width="1.5dp"
+                android:color="#33050506" />
             <size
-                android:width="24dp"
-                android:height="24dp" />
+                android:width="20dp"
+                android:height="20dp" />
         </shape>
     </item>
 </layer-list>

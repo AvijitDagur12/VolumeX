@@ -8,6 +8,7 @@ import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
+import android.content.res.Configuration;
 import android.os.Build;
 import android.os.IBinder;
 import android.util.Log;
@@ -26,9 +27,9 @@ import com.avijit.volumex.utils.PermissionHelper;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * Foreground Service hosting the floating volume overlay.
- * Follows modern Android 14+ / 16 foreground service standards and provides notification actions.
- * Manages service state listeners to keep MainActivity and other components synchronized.
+ * Foreground Service hosting the floating edge volume panel.
+ * Follows modern Android 14+ foreground service standards and provides quick notification actions.
+ * Manages service state listeners and forwards configuration changes cleanly.
  */
 public class FloatingVolumeService extends Service implements VolumeManager.OnVolumeChangeListener {
 
@@ -126,7 +127,6 @@ public class FloatingVolumeService extends Service implements VolumeManager.OnVo
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        // ALWAYS start foreground notification first to satisfy Android 8+ foreground service requirements
         startForegroundNotification();
 
         if (intent != null && intent.getAction() != null) {
@@ -166,6 +166,14 @@ public class FloatingVolumeService extends Service implements VolumeManager.OnVo
         }
 
         return START_STICKY;
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        if (floatingViewManager != null) {
+            floatingViewManager.onConfigurationChanged();
+        }
     }
 
     private void ensureNotificationChannel() {
@@ -279,24 +287,26 @@ public class FloatingVolumeService extends Service implements VolumeManager.OnVo
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
 
-        int current = volumeManager.getMediaVolume();
         int percent = volumeManager.getMediaVolumePercent();
         boolean isMuted = volumeManager.isMediaMuted();
 
-        String title = getString(R.string.notification_title) + " (" + percent + "%)";
-        String content = isMuted ? "Media audio is currently muted" : "Current Media volume: " + percent + "%";
+        String title = getString(R.string.notification_title);
+        String content = isMuted
+                ? getString(R.string.notification_content_muted)
+                : getString(R.string.notification_content_level, percent);
+        String muteActionLabel = getString(isMuted ? R.string.notification_action_unmute : R.string.notification_action_mute);
 
         return new NotificationCompat.Builder(this, VolumeXApp.NOTIFICATION_CHANNEL_ID)
                 .setSmallIcon(isMuted ? R.drawable.ic_volume_mute : R.drawable.ic_volume_up)
                 .setContentTitle(title)
                 .setContentText(content)
-                .setColor(ContextCompat.getColor(this, R.color.primary))
+                .setColor(ContextCompat.getColor(this, R.color.fog_silver))
                 .setCategory(NotificationCompat.CATEGORY_SERVICE)
                 .setContentIntent(openAppPendingIntent)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
                 .addAction(R.drawable.ic_volume_down, getString(R.string.notification_action_step_down), stepDownPendingIntent)
-                .addAction(isMuted ? R.drawable.ic_volume_up : R.drawable.ic_volume_mute, getString(R.string.notification_action_mute), mutePendingIntent)
+                .addAction(isMuted ? R.drawable.ic_volume_up : R.drawable.ic_volume_mute, muteActionLabel, mutePendingIntent)
                 .addAction(R.drawable.ic_volume_up, getString(R.string.notification_action_step_up), stepUpPendingIntent)
                 .addAction(R.drawable.ic_close, getString(R.string.notification_action_stop), stopPendingIntent)
                 .setPriority(NotificationCompat.PRIORITY_LOW)
@@ -320,7 +330,7 @@ public class FloatingVolumeService extends Service implements VolumeManager.OnVo
 
     @Override
     public void onStreamVolumeChanged(int streamType, int currentVolume, int maxVolume) {
-        // Voice call or other stream changed
+        // Handled by active listeners
     }
 
     @Override
@@ -336,7 +346,7 @@ public class FloatingVolumeService extends Service implements VolumeManager.OnVo
             floatingViewManager = null;
         }
         try {
-            stopForeground(true);
+            stopForeground(STOP_FOREGROUND_REMOVE);
         } catch (Exception ignored) {
         }
     }

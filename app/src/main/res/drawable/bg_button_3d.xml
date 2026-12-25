@@ -3,31 +3,31 @@
     android:color="@color/ripple_color">
     <item>
         <layer-list>
-            <!-- 3D Bottom Shadow -->
+            <!-- Soft bottom depth shadow -->
             <item
                 android:top="2dp"
                 android:bottom="0dp"
                 android:left="0dp"
                 android:right="0dp">
                 <shape android:shape="oval">
-                    <solid android:color="@color/button_3d_shadow" />
+                    <solid android:color="#66000000" />
                 </shape>
             </item>
-            <!-- 3D Bevel Top Gradient -->
+            <!-- Matte Graphite Tactile Surface -->
             <item
                 android:top="0dp"
-                android:bottom="2dp"
+                android:bottom="1dp"
                 android:left="0dp"
                 android:right="0dp">
                 <shape android:shape="oval">
                     <gradient
                         android:angle="270"
-                        android:startColor="#2B88D8"
-                        android:centerColor="#0078D4"
-                        android:endColor="#004E8C" />
+                        android:startColor="#262A32"
+                        android:centerColor="#1A1D22"
+                        android:endColor="#121417" />
                     <stroke
-                        android:width="1.5dp"
-                        android:color="#70D4FF" />
+                        android:width="1dp"
+                        android:color="#38FFFFFF" />
                 </shape>
             </item>
         </layer-list>
