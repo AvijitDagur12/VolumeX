@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <declare-styleable name="VerticalVolumeBar">
+        <attr name="vvb_max" format="integer" />
+        <attr name="vvb_progress" format="integer" />
+        <attr name="vvb_trackColor" format="color" />
+        <attr name="vvb_fillColor" format="color" />
+        <attr name="vvb_fillMutedColor" format="color" />
+        <attr name="vvb_trackBorderColor" format="color" />
+        <attr name="vvb_indicatorColor" format="color" />
+        <attr name="vvb_showIndicator" format="boolean" />
+        <attr name="vvb_cornerRadius" format="dimension" />
+        <attr name="vvb_trackWidthRatio" format="float" />
+    </declare-styleable>
+</resources>

@@ -18,7 +18,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * Manages device audio streams using Android AudioManager.
- * Observes real-time system and hardware volume adjustments and notifies listeners.
+ * Observes real-time system and hardware volume adjustments and audio mode changes
+ * using legitimate Android APIs.
  * Properly handles Media, Voice Call, Ring, Alarm, and Notification streams.
  */
 public class VolumeManager {
@@ -30,18 +31,25 @@ public class VolumeManager {
         void onStreamVolumeChanged(int streamType, int currentVolume, int maxVolume);
     }
 
+    public interface OnCallStateChangeListener {
+        void onCallStateChanged(boolean isCallActive);
+    }
+
     private static volatile VolumeManager instance;
 
     private final Context context;
     private final AudioManager audioManager;
     private final Handler mainHandler;
     private final CopyOnWriteArrayList<OnVolumeChangeListener> listeners = new CopyOnWriteArrayList<>();
+    private final CopyOnWriteArrayList<OnCallStateChangeListener> callStateListeners = new CopyOnWriteArrayList<>();
 
     private ContentObserver volumeObserver;
     private BroadcastReceiver volumeBroadcastReceiver;
+    private AudioManager.OnModeChangedListener modeChangedListener;
 
     private int lastKnownMediaVolume = -1;
     private boolean lastKnownMuteState = false;
+    private boolean lastKnownCallActive = false;
     private int volumeBeforeMute = -1;
 
     // Stream cache for detecting external hardware changes
@@ -68,6 +76,7 @@ public class VolumeManager {
 
         this.lastKnownMediaVolume = getMediaVolume();
         this.lastKnownMuteState = isMediaMuted();
+        this.lastKnownCallActive = isVoiceCallActive();
         if (lastKnownMediaVolume > 0) {
             this.volumeBeforeMute = lastKnownMediaVolume;
         } else {
@@ -79,6 +88,7 @@ public class VolumeManager {
         this.lastKnownCall = getStreamVolume(AudioManager.STREAM_VOICE_CALL);
 
         registerVolumeObserver();
+        registerAudioModeListener();
     }
 
     private void registerVolumeObserver() {
@@ -106,6 +116,7 @@ public class VolumeManager {
             @Override
             public void onReceive(Context context, Intent intent) {
                 checkVolumeChanges();
+                checkCallStateChange();
             }
         };
 
@@ -127,6 +138,39 @@ public class VolumeManager {
             }
         } catch (Exception e) {
             Log.e(TAG, "Failed to register volume broadcast receiver", e);
+        }
+    }
+
+    private void registerAudioModeListener() {
+        if (audioManager == null) return;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            try {
+                modeChangedListener = mode -> mainHandler.post(() -> {
+                    boolean active = (mode == AudioManager.MODE_IN_CALL
+                            || mode == AudioManager.MODE_IN_COMMUNICATION);
+                    notifyCallStateIfChanged(active);
+                });
+                audioManager.addOnModeChangedListener(mainHandler::post, modeChangedListener);
+            } catch (Exception e) {
+                Log.w(TAG, "OnModeChangedListener registration not available", e);
+            }
+        }
+    }
+
+    public void checkCallStateChange() {
+        notifyCallStateIfChanged(isVoiceCallActive());
+    }
+
+    private void notifyCallStateIfChanged(boolean callActive) {
+        if (callActive != lastKnownCallActive) {
+            lastKnownCallActive = callActive;
+            for (OnCallStateChangeListener listener : callStateListeners) {
+                try {
+                    listener.onCallStateChanged(callActive);
+                } catch (Exception e) {
+                    Log.w(TAG, "Error notifying call state listener", e);
+                }
+            }
         }
     }
 
@@ -168,7 +212,7 @@ public class VolumeManager {
     public void addListener(OnVolumeChangeListener listener) {
         if (listener != null && !listeners.contains(listener)) {
             listeners.add(listener);
-            // Immediately notify listener of current media state
+            // Immediately notify listener of current state
             listener.onMediaVolumeChanged(getMediaVolume(), getMaxMediaVolume(), getMediaVolumePercent());
             listener.onStreamVolumeChanged(AudioManager.STREAM_VOICE_CALL, getVoiceCallVolume(), getMaxVoiceCallVolume());
         }
@@ -176,6 +220,19 @@ public class VolumeManager {
 
     public void removeListener(OnVolumeChangeListener listener) {
         listeners.remove(listener);
+    }
+
+    public void addCallStateListener(OnCallStateChangeListener listener) {
+        if (listener != null && !callStateListeners.contains(listener)) {
+            callStateListeners.add(listener);
+            boolean active = isVoiceCallActive();
+            lastKnownCallActive = active;
+            listener.onCallStateChanged(active);
+        }
+    }
+
+    public void removeCallStateListener(OnCallStateChangeListener listener) {
+        callStateListeners.remove(listener);
     }
 
     // =========================================================================
@@ -236,33 +293,23 @@ public class VolumeManager {
             volumeBeforeMute = before;
         }
 
-        Log.d(TAG, "[EXEC] setMediaVolume: requested=" + volume + ", clamped=" + clamped + ", before=" + before + ", isMuted=" + isMediaMuted());
-
         int flags = showSystemUI ? AudioManager.FLAG_SHOW_UI : 0;
         try {
-            // Unmute if setting positive volume while currently muted
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                if (clamped > 0 && isMediaMuted()) {
-                    try {
-                        audioManager.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0);
-                        Log.d(TAG, "[UNMUTE] Unmuted stream before setting volume");
-                    } catch (Exception e) {
-                        Log.w(TAG, "[UNMUTE] adjustStreamVolume ADJUST_UNMUTE failed", e);
-                    }
+            if (clamped > 0 && isMediaMuted()) {
+                try {
+                    audioManager.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0);
+                } catch (Exception e) {
+                    Log.w(TAG, "[UNMUTE] adjustStreamVolume ADJUST_UNMUTE failed", e);
                 }
             }
             audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, clamped, flags);
             int after = getMediaVolume();
-            boolean accepted = (after == clamped);
-            Log.d(TAG, "[RESULT] setStreamVolume completed: before=" + before + " -> after=" + after + ", target=" + clamped + ", accepted=" + accepted);
 
             // Fallback: If setStreamVolume was ignored by the system, try relative adjustStreamVolume
-            if (!accepted && clamped != before) {
+            if (after != clamped && clamped != before) {
                 int direction = (clamped > before) ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER;
-                Log.w(TAG, "[FALLBACK] setStreamVolume not applied by OS. Attempting adjustStreamVolume (direction=" + direction + ")");
                 audioManager.adjustStreamVolume(AudioManager.STREAM_MUSIC, direction, flags);
                 after = getMediaVolume();
-                Log.d(TAG, "[FALLBACK-RESULT] adjustStreamVolume result: after=" + after);
             }
 
             lastKnownMediaVolume = after;
@@ -283,18 +330,13 @@ public class VolumeManager {
     }
 
     public void stepMediaVolumeUp() {
-        if (audioManager == null) {
-            Log.e(TAG, "[ERROR] stepMediaVolumeUp: AudioManager is null");
-            return;
-        }
+        if (audioManager == null) return;
         int before = getMediaVolume();
         int max = getMaxMediaVolume();
-        Log.d(TAG, "[EXEC] stepMediaVolumeUp invoked. before=" + before + ", max=" + max + ", isMuted=" + isMediaMuted());
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && isMediaMuted()) {
+        if (isMediaMuted()) {
             try {
                 audioManager.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0);
-                Log.d(TAG, "[UNMUTE] Unmuted media stream on step up");
             } catch (Exception e) {
                 Log.w(TAG, "[UNMUTE] adjustStreamVolume ADJUST_UNMUTE failed", e);
             }
@@ -302,16 +344,11 @@ public class VolumeManager {
 
         int target = Math.min(max, before + 1);
         try {
-            // First attempt: adjustStreamVolume (standard hardware rocker behavior)
             audioManager.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, 0);
             int after = getMediaVolume();
-            Log.d(TAG, "[RESULT] stepMediaVolumeUp adjustStreamVolume: before=" + before + " -> after=" + after);
             if (after == before && before < max) {
-                // Second attempt: explicit setStreamVolume
-                Log.w(TAG, "[FALLBACK] adjustStreamVolume did not change volume. Trying setStreamVolume(" + target + ")");
                 audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0);
                 after = getMediaVolume();
-                Log.d(TAG, "[FALLBACK-RESULT] setStreamVolume result: after=" + after);
             }
             lastKnownMediaVolume = after;
             lastKnownMuteState = isMediaMuted();
@@ -323,24 +360,17 @@ public class VolumeManager {
     }
 
     public void stepMediaVolumeDown() {
-        if (audioManager == null) {
-            Log.e(TAG, "[ERROR] stepMediaVolumeDown: AudioManager is null");
-            return;
-        }
+        if (audioManager == null) return;
         int before = getMediaVolume();
         int min = getMinMediaVolume();
-        Log.d(TAG, "[EXEC] stepMediaVolumeDown invoked. before=" + before + ", min=" + min + ", isMuted=" + isMediaMuted());
 
         int target = Math.max(min, before - 1);
         try {
             audioManager.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, 0);
             int after = getMediaVolume();
-            Log.d(TAG, "[RESULT] stepMediaVolumeDown adjustStreamVolume: before=" + before + " -> after=" + after);
             if (after == before && before > min) {
-                Log.w(TAG, "[FALLBACK] adjustStreamVolume did not change volume. Trying setStreamVolume(" + target + ")");
                 audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0);
                 after = getMediaVolume();
-                Log.d(TAG, "[FALLBACK-RESULT] setStreamVolume result: after=" + after);
             }
             lastKnownMediaVolume = after;
             lastKnownMuteState = isMediaMuted();
@@ -357,83 +387,57 @@ public class VolumeManager {
         if (currentVolume <= getMinMediaVolume()) {
             return true;
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            try {
-                if (audioManager.isStreamMute(AudioManager.STREAM_MUSIC)) {
-                    return true;
-                }
-            } catch (Exception ignored) {
+        try {
+            if (audioManager.isStreamMute(AudioManager.STREAM_MUSIC)) {
+                return true;
             }
+        } catch (Exception ignored) {
         }
         return false;
     }
 
     public synchronized void toggleMediaMute() {
-        if (audioManager == null) {
-            Log.e(TAG, "[ERROR] toggleMediaMute: AudioManager is null");
-            return;
-        }
+        if (audioManager == null) return;
         int currentVolume = getMediaVolume();
-        boolean currentlyMuted = isMediaMuted();
-        Log.d(TAG, "[EXEC] toggleMediaMute invoked. currentVolume=" + currentVolume + ", currentlyMuted=" + currentlyMuted + ", volumeBeforeMute=" + volumeBeforeMute);
-
-        // If currently muted, unmute; otherwise mute
-        boolean shouldMute = !currentlyMuted;
+        boolean shouldMute = !isMediaMuted();
 
         try {
             if (shouldMute) {
-                // MUTE ACTION:
                 if (currentVolume > getMinMediaVolume()) {
                     volumeBeforeMute = currentVolume;
-                    Log.d(TAG, "[MUTE] Saved volumeBeforeMute = " + volumeBeforeMute);
                 }
-
-                // 1. Safely attempt Android stream mute (API 23+) in isolated try-catch so security restrictions never abort volume zeroing
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                    try {
-                        audioManager.adjustStreamVolume(
-                                AudioManager.STREAM_MUSIC,
-                                AudioManager.ADJUST_MUTE,
-                                0
-                        );
-                    } catch (Exception e) {
-                        Log.w(TAG, "[MUTE] adjustStreamVolume ADJUST_MUTE ignored/restricted by OS", e);
-                    }
+                try {
+                    audioManager.adjustStreamVolume(
+                            AudioManager.STREAM_MUSIC,
+                            AudioManager.ADJUST_MUTE,
+                            0
+                    );
+                } catch (Exception e) {
+                    Log.w(TAG, "[MUTE] adjustStreamVolume ADJUST_MUTE ignored/restricted by OS", e);
                 }
-
-                // 2. Directly zero the volume via robust setMediaVolume (guarantees silence across YouTube and foreground apps)
                 setMediaVolume(getMinMediaVolume(), false);
-                Log.d(TAG, "[MUTE] Muted stream, current volume: " + getMediaVolume());
             } else {
-                // UNMUTE ACTION:
-                int restore = (volumeBeforeMute > getMinMediaVolume()) ? volumeBeforeMute : Math.max(1, getMaxMediaVolume() / 3);
-
-                // 1. Safely attempt Android stream unmute
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                    try {
-                        audioManager.adjustStreamVolume(
-                                AudioManager.STREAM_MUSIC,
-                                AudioManager.ADJUST_UNMUTE,
-                                0
-                        );
-                    } catch (Exception e) {
-                        Log.w(TAG, "[UNMUTE] adjustStreamVolume ADJUST_UNMUTE ignored/restricted by OS", e);
-                    }
+                int restore = (volumeBeforeMute > getMinMediaVolume())
+                        ? volumeBeforeMute
+                        : Math.max(1, getMaxMediaVolume() / 3);
+                try {
+                    audioManager.adjustStreamVolume(
+                            AudioManager.STREAM_MUSIC,
+                            AudioManager.ADJUST_UNMUTE,
+                            0
+                    );
+                } catch (Exception e) {
+                    Log.w(TAG, "[UNMUTE] adjustStreamVolume ADJUST_UNMUTE ignored/restricted by OS", e);
                 }
-
-                // 2. Restore volume to previous audible level
                 setMediaVolume(restore, false);
-                Log.d(TAG, "[UNMUTE] Restored volume to " + restore + ", stream is now: " + getMediaVolume());
             }
         } catch (Exception e) {
             Log.e(TAG, "[ERROR] Error toggling media mute", e);
         }
 
         int after = getMediaVolume();
-        boolean afterMuted = isMediaMuted();
-        Log.d(TAG, "[RESULT] toggleMediaMute finished. afterVolume=" + after + ", afterMuted=" + afterMuted);
         lastKnownMediaVolume = after;
-        lastKnownMuteState = afterMuted;
+        lastKnownMuteState = isMediaMuted();
         notifyMediaChanged(after);
     }
 
@@ -450,12 +454,17 @@ public class VolumeManager {
     // =========================================================================
 
     /**
-     * Checks if a phone call or VoIP audio communication session is active.
+     * Checks if a phone call or VoIP audio communication session is active
+     * using AudioManager.getMode().
      */
     public boolean isVoiceCallActive() {
         if (audioManager == null) return false;
-        int mode = audioManager.getMode();
-        return mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION;
+        try {
+            int mode = audioManager.getMode();
+            return mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     public int getVoiceCallVolume() {
@@ -478,8 +487,7 @@ public class VolumeManager {
 
     /**
      * Attempts to set the Voice Call volume index.
-     * Verifies whether Android permitted the change (active call requirements).
-     * @return true if volume changed to the requested value; false if Android rejected the change.
+     * Verifies whether Android permitted the change.
      */
     public boolean setVoiceCallVolume(int volume) {
         if (audioManager == null) return false;

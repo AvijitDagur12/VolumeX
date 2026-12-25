@@ -1,29 +1,45 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.VolumeX" parent="Theme.Material3.Dark.NoActionBar">
-        <!-- Primary brand color -->
+        <!-- Monochrome Black + Fog + Haze Brand Tokens -->
         <item name="colorPrimary">@color/primary</item>
         <item name="colorPrimaryVariant">@color/primary_variant</item>
-        <item name="colorOnPrimary">@color/white</item>
-        <item name="colorPrimaryContainer">@color/primary_container</item>
-        <item name="colorOnPrimaryContainer">@color/primary_light</item>
+        <item name="colorOnPrimary">@color/text_on_silver</item>
+        <item name="colorPrimaryContainer">@color/surface_card_elevated</item>
+        <item name="colorOnPrimaryContainer">@color/text_primary</item>
 
-        <!-- Secondary brand color -->
         <item name="colorSecondary">@color/secondary</item>
         <item name="colorSecondaryVariant">@color/secondary_variant</item>
-        <item name="colorOnSecondary">@color/black</item>
+        <item name="colorOnSecondary">@color/text_on_silver</item>
+        <item name="colorSecondaryContainer">@color/surface_variant</item>
+        <item name="colorOnSecondaryContainer">@color/text_primary</item>
 
-        <!-- Status bar and navigation bar color -->
-        <item name="android:statusBarColor">@color/background</item>
-        <item name="android:navigationBarColor">@color/background</item>
+        <item name="colorOutline">@color/card_stroke</item>
+        <item name="colorOutlineVariant">@color/divider_haze</item>
+
+        <!-- Edge-to-Edge Transparent System Bars -->
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
+        <item name="android:enforceStatusBarContrast">false</item>
 
-        <!-- Background & Surface -->
+        <!-- Background & Surfaces -->
         <item name="android:windowBackground">@color/background</item>
         <item name="colorSurface">@color/surface</item>
         <item name="colorSurfaceVariant">@color/surface_variant</item>
         <item name="colorOnSurface">@color/text_primary</item>
         <item name="colorOnSurfaceVariant">@color/text_secondary</item>
+
+        <!-- Subtle Ripple & Controls -->
+        <item name="colorControlHighlight">@color/ripple_color</item>
+        <item name="materialSwitchStyle">@style/Widget.VolumeX.Switch</item>
+    </style>
+
+    <style name="Widget.VolumeX.Switch" parent="Widget.Material3.CompoundButton.MaterialSwitch">
+        <item name="trackTint">@color/switch_track_tint</item>
+        <item name="thumbTint">@color/switch_thumb_tint</item>
+        <item name="trackDecorationTint">@color/switch_track_stroke</item>
     </style>
 </resources>

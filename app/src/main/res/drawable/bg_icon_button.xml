@@ -3,7 +3,10 @@
     android:color="@color/ripple_color">
     <item>
         <shape android:shape="oval">
-            <solid android:color="@color/surface_variant" />
+            <solid android:color="#24FFFFFF" />
+            <stroke
+                android:width="0.8dp"
+                android:color="#1FFFFFFF" />
         </shape>
     </item>
 </ripple>

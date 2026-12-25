@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Responsive Screen Spacing -->
+    <dimen name="screen_padding_horizontal">20dp</dimen>
+    <dimen name="screen_padding_top">12dp</dimen>
+    <dimen name="screen_padding_bottom">16dp</dimen>
+    <dimen name="control_corner_radius">12dp</dimen>
+
+    <!-- Touch Targets (Android Accessibility) -->
+    <dimen name="touch_target_min">44dp</dimen>
+    <dimen name="chip_height">36dp</dimen>
+    <dimen name="icon_button_size">40dp</dimen>
+
+    <!-- Main App Typography Scale -->
+    <dimen name="text_brand">21sp</dimen>
+    <dimen name="text_hero_percent">38sp</dimen>
+    <dimen name="text_section_label">11sp</dimen>
+    <dimen name="text_row_title">15sp</dimen>
+    <dimen name="text_body">14sp</dimen>
+    <dimen name="text_secondary">12sp</dimen>
+    <dimen name="text_micro">11sp</dimen>
+
+    <!-- Main App Vertical Mixer -->
+    <dimen name="mixer_bar_width">42dp</dimen>
+    <dimen name="mixer_bar_height">220dp</dimen>
+
+    <!-- Ultra-Compact Vertical Floating Overlay -->
+    <dimen name="floating_pill_width">52dp</dimen>
+    <dimen name="floating_call_pill_width">46dp</dimen>
+    <dimen name="floating_pill_track_width">40dp</dimen>
+    <dimen name="floating_pill_track_height">148dp</dimen>
+    <dimen name="floating_pill_gap">6dp</dimen>
+    <dimen name="floating_pill_corner">26dp</dimen>
+</resources>

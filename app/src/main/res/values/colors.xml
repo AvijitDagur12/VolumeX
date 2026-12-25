@@ -1,57 +1,84 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Brand colors: Microsoft Fluent Azure, Cobalt Blue & Crisp White -->
-    <color name="primary">#0078D4</color>
-    <color name="primary_variant">#005A9E</color>
-    <color name="primary_dark">#004578</color>
-    <color name="primary_light">#47A6F5</color>
-    <color name="primary_ultra_light">#E0F2FE</color>
-    <color name="primary_glow">#400078D4</color>
-    <color name="primary_container">#1A0078D4</color>
-    
-    <color name="secondary">#00A4EF</color>
-    <color name="secondary_variant">#2B88D8</color>
-    <color name="accent_cyan">#70D4FF</color>
-    <color name="accent_violet">#00A4EF</color>
+    <!-- ================= ANDROID-NATIVE BLACK / GRAPHITE / FOG PALETTE ================= -->
 
-    <!-- Theme backgrounds & surfaces: Obsidian Midnight Navy & Fluent Slate -->
-    <color name="background">#0A0F1A</color>
-    <color name="surface">#101827</color>
-    <color name="surface_variant">#182438</color>
-    <color name="surface_card">#131D2E</color>
-    <color name="surface_card_elevated">#1B2940</color>
-    <color name="surface_floating">#1A0E1624</color>
-    
-    <!-- 3D Borders & Strokes -->
-    <color name="card_stroke">#21304A</color>
-    <color name="card_stroke_active">#0078D4</color>
-    <color name="card_stroke_highlight">#364F78</color>
-    <color name="floating_stroke">#0078D4</color>
+    <!-- Accent & Highlight (Restrained Fog / Soft Silver) -->
+    <color name="primary">#E4E7EC</color>
+    <color name="primary_variant">#B4BAC4</color>
+    <color name="primary_dark">#7B828D</color>
+    <color name="primary_light">#F5F6F8</color>
+    <color name="primary_ultra_light">#FFFFFF</color>
+    <color name="primary_glow">#1FFFFFFF</color>
+    <color name="primary_container">#1AFFFFFF</color>
 
-    <!-- Pure Whites & High-contrast Text -->
-    <color name="text_primary">#FFFFFF</color>
-    <color name="text_secondary">#9CB3D3</color>
-    <color name="text_muted">#5D7290</color>
+    <color name="secondary">#9EA5B0</color>
+    <color name="secondary_variant">#737A84</color>
+    <color name="accent_cyan">#C6CCD4</color>
+    <color name="accent_violet">#8E95A0</color>
 
-    <!-- Status & Alerts -->
-    <color name="success">#10B981</color>
-    <color name="success_container">#1A10B981</color>
-    <color name="danger">#EF4444</color>
-    <color name="danger_container">#1AEF4444</color>
-    <color name="warning">#F59E0B</color>
-    <color name="warning_container">#1AF59E0B</color>
+    <!-- Core Surfaces: Pure Deep Black, Matte Charcoal, Graphite -->
+    <color name="background">#060708</color>
+    <color name="surface">#0D0E10</color>
+    <color name="surface_variant">#16181C</color>
+    <color name="surface_card">#111316</color>
+    <color name="surface_card_elevated">#191C21</color>
+    <color name="surface_nav">#0A0B0D</color>
 
-    <!-- Slider & Control Tints -->
-    <color name="slider_track_active">#0078D4</color>
-    <color name="slider_track_inactive">#1B273A</color>
-    <color name="slider_thumb">#FFFFFF</color>
-    <color name="slider_thumb_stroke">#0078D4</color>
-    <color name="ripple_color">#260078D4</color>
+    <!-- Translucent Floating System Surface (Compact, No Heavy Box) -->
+    <color name="surface_floating">#CC101215</color>
+    <color name="surface_floating_pill">#D9121418</color>
+    <color name="surface_floating_call">#E015181D</color>
+    <color name="surface_handle">#B814161A</color>
+    <color name="surface_handle_edge">#CC1E2126</color>
+    <color name="floating_stroke">#26FFFFFF</color>
 
-    <!-- 3D Bevel & Shadow Simulation -->
-    <color name="button_3d_top">#2B88D8</color>
-    <color name="button_3d_bottom">#004E8C</color>
-    <color name="button_3d_shadow">#05080E</color>
+    <!-- Subtle Hairline Dividers & Strokes -->
+    <color name="card_stroke">#1E2126</color>
+    <color name="card_stroke_subtle">#14FFFFFF</color>
+    <color name="card_stroke_active">#4DFFFFFF</color>
+    <color name="card_stroke_highlight">#2BFFFFFF</color>
+    <color name="divider_haze">#17FFFFFF</color>
+
+    <!-- Typography -->
+    <color name="text_primary">#F1F3F5</color>
+    <color name="text_secondary">#98A0AB</color>
+    <color name="text_muted">#5E6570</color>
+    <color name="text_on_silver">#08090A</color>
+
+    <!-- Restrained Functional States -->
+    <color name="success">#CFD5DD</color>
+    <color name="success_container">#1ACFD5DD</color>
+    <color name="danger">#C88484</color>
+    <color name="danger_container">#24C88484</color>
+    <color name="warning">#C4B393</color>
+    <color name="warning_container">#1AC4B393</color>
+
+    <!-- Vertical Slider & Control Tokens -->
+    <color name="vbar_track">#991B1E23</color>
+    <color name="vbar_track_app">#FF15181C</color>
+    <color name="vbar_track_border">#22FFFFFF</color>
+    <color name="vbar_fill">#FFE6E9EE</color>
+    <color name="vbar_fill_secondary">#FFB8BFC8</color>
+    <color name="vbar_fill_muted">#66A0A8B3</color>
+    <color name="vbar_indicator">#FF0B0C0E</color>
+
+    <!-- Legacy Seekbar Compatibility -->
+    <color name="slider_track_active">#E4E7EC</color>
+    <color name="slider_track_start">#5E6570</color>
+    <color name="slider_track_center">#A4ABB5</color>
+    <color name="slider_track_end">#F1F3F5</color>
+    <color name="slider_track_inactive">#1B1E23</color>
+    <color name="slider_thumb">#F1F3F5</color>
+    <color name="slider_thumb_stroke">#4D060708</color>
+    <color name="slider_thumb_halo">#22FFFFFF</color>
+    <color name="ripple_color">#22FFFFFF</color>
+
+    <!-- Monochrome Utility Tokens -->
+    <color name="fog_silver">#B8BFC8</color>
+    <color name="fog_grey">#6E757F</color>
+    <color name="haze_grey">#22252B</color>
+    <color name="charcoal_black">#111316</color>
+    <color name="matte_black">#0B0C0E</color>
 
     <color name="white">#FFFFFFFF</color>
     <color name="black">#FF000000</color>

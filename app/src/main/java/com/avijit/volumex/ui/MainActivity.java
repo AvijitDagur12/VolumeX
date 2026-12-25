@@ -7,7 +7,6 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.ImageButton;
 import android.widget.ImageView;
-import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -15,99 +14,159 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
 
 import com.avijit.volumex.R;
 import com.avijit.volumex.manager.VolumeManager;
 import com.avijit.volumex.service.FloatingVolumeService;
 import com.avijit.volumex.utils.PermissionHelper;
 import com.avijit.volumex.utils.PreferenceManager;
-import com.google.android.material.button.MaterialButton;
 import com.google.android.material.materialswitch.MaterialSwitch;
 
 /**
- * Main dashboard activity providing:
- * - Floating Volume Assistant management and real-time status.
- * - Master Media volume control with 3D image-based buttons and highlighted presets.
- * - Multi-stream volume management (Ringtone, Alarm, Notification, Voice Call).
- * - Dynamic Assistant customization (shape, size, opacity, vibration) applied live.
+ * Main activity for VolumeX with a clean, Android-native two-tab architecture:
+ * - Controls: compact 5-channel vertical fader mixer with live hardware button sync.
+ * - Settings: flat native preference rows for overlay, handle appearance, and interaction.
  */
 public class MainActivity extends AppCompatActivity implements
         VolumeManager.OnVolumeChangeListener,
+        VolumeManager.OnCallStateChangeListener,
         FloatingVolumeService.OnServiceStateChangeListener {
+
+    private static final String STATE_SELECTED_TAB = "selected_tab";
+    private static final int TAB_CONTROLS = 0;
+    private static final int TAB_SETTINGS = 1;
 
     private VolumeManager volumeManager;
     private PreferenceManager preferenceManager;
+    private int currentTab = TAB_CONTROLS;
 
-    // Service Status Card
+    // Header Status
+    private View layoutHeaderStatus;
+    private View viewServiceStatusDot;
     private TextView tvServiceStatusBadge;
+
+    // Tabs & Bottom Navigation
+    private View pageControls;
+    private View pageSettings;
+    private View navTabControls;
+    private View navTabSettings;
+    private View navIndicatorControls;
+    private View navIndicatorSettings;
+    private ImageView navIconControls;
+    private ImageView navIconSettings;
+    private TextView navLabelControls;
+    private TextView navLabelSettings;
+
+    // Controls Tab: Media Hero & Mixer
     private View layoutPermissionWarning;
     private Button btnGrantPermission;
-    private View layoutServiceToggleRow;
-    private TextView tvSwitchStatusDesc;
-    private MaterialSwitch switchFloatingService;
-    private boolean isUpdatingSwitchProgrammatically = false;
-    private boolean isUserTrackingMediaSeekBar = false;
-
-    // Media Volume Card
-    private ImageView ivMediaIcon;
-    private TextView tvMediaSteps;
     private TextView tvMediaPercent;
+    private TextView tvMediaSteps;
     private ImageButton btnMediaStepDown;
+    private ImageButton btnMediaMuteToggle;
     private ImageButton btnMediaStepUp;
-    private SeekBar seekbarMedia;
-    private MaterialButton btnMediaMuteToggle;
+    private ImageView ivMediaIcon;
 
-    // Presets
+    private VerticalVolumeBar vbarMedia;
+    private TextView tvMixerMediaPct;
+    private VerticalVolumeBar vbarRing;
+    private TextView tvRingPercent;
+    private VerticalVolumeBar vbarAlarm;
+    private TextView tvAlarmPercent;
+    private VerticalVolumeBar vbarNotification;
+    private TextView tvNotificationPercent;
+    private VerticalVolumeBar vbarVoice;
+    private TextView tvVoicePercent;
+    private ImageView ivVoiceIcon;
+    private View viewVoiceCallDot;
+
     private TextView btnPreset0;
     private TextView btnPreset25;
     private TextView btnPreset50;
     private TextView btnPreset75;
     private TextView btnPreset100;
 
-    // Other Streams
-    private SeekBar seekbarRing;
-    private TextView tvRingPercent;
-    private SeekBar seekbarAlarm;
-    private TextView tvAlarmPercent;
-    private SeekBar seekbarNotification;
-    private TextView tvNotificationPercent;
-    private SeekBar seekbarVoice;
-    private TextView tvVoicePercent;
+    // Settings Tab
+    private View layoutServiceToggleRow;
+    private TextView tvSwitchStatusDesc;
+    private MaterialSwitch switchFloatingService;
+    private View rowOverlayPermission;
+    private TextView tvPermissionStatus;
 
-    // Customization & Preferences (Dynamic Shapes & Live Styling)
+    private TextView btnShapePill;
     private TextView btnShapeCircle;
     private TextView btnShapeSquircle;
-    private TextView btnShapePill;
     private TextView btnSizeSmall;
     private TextView btnSizeMedium;
     private TextView btnSizeLarge;
     private TextView btnOpacity100;
     private TextView btnOpacity85;
     private TextView btnOpacity70;
+
+    private View layoutAutoHideRow;
+    private MaterialSwitch switchAutoHide;
     private View layoutVibrationRow;
     private MaterialSwitch switchVibration;
-    private MaterialButton btnResetPosition;
+    private View btnResetPosition;
+
+    private boolean isUpdatingSwitchProgrammatically = false;
+    private boolean isUserTrackingMedia = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         setContentView(R.layout.activity_main);
+
+        applyEdgeToEdgeInsets();
 
         volumeManager = VolumeManager.getInstance(this);
         preferenceManager = PreferenceManager.getInstance(this);
 
+        if (savedInstanceState != null) {
+            currentTab = savedInstanceState.getInt(STATE_SELECTED_TAB, TAB_CONTROLS);
+        }
+
         initViews();
+        setupNavigation();
         setupServiceControls();
         setupMediaControls();
-        setupOtherStreamControls();
-        setupPreferencesControls();
+        setupMixerStreamControls();
+        setupSettingsControls();
+        selectTab(currentTab);
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putInt(STATE_SELECTED_TAB, currentTab);
+    }
+
+    private void applyEdgeToEdgeInsets() {
+        View root = findViewById(R.id.root_coordinator);
+        if (root == null) return;
+
+        ViewCompat.setOnApplyWindowInsetsListener(root, (v, windowInsets) -> {
+            Insets insets = windowInsets.getInsets(
+                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
+            );
+            v.setPadding(insets.left, insets.top, insets.right, insets.bottom);
+            return WindowInsetsCompat.CONSUMED;
+        });
     }
 
     @Override
     protected void onResume() {
         super.onResume();
         volumeManager.addListener(this);
+        volumeManager.addCallStateListener(this);
         FloatingVolumeService.addServiceStateListener(this);
+        volumeManager.checkVolumeChanges();
+        volumeManager.checkCallStateChange();
         refreshUI();
     }
 
@@ -115,67 +174,143 @@ public class MainActivity extends AppCompatActivity implements
     protected void onPause() {
         super.onPause();
         volumeManager.removeListener(this);
+        volumeManager.removeCallStateListener(this);
         FloatingVolumeService.removeServiceStateListener(this);
     }
 
     private void initViews() {
-        // Service views
+        // Header
+        layoutHeaderStatus = findViewById(R.id.layout_header_status);
+        viewServiceStatusDot = findViewById(R.id.view_service_status_dot);
         tvServiceStatusBadge = findViewById(R.id.tv_service_status_badge);
+
+        // Tabs
+        pageControls = findViewById(R.id.page_controls);
+        pageSettings = findViewById(R.id.page_settings);
+        navTabControls = findViewById(R.id.nav_tab_controls);
+        navTabSettings = findViewById(R.id.nav_tab_settings);
+        navIndicatorControls = findViewById(R.id.nav_indicator_controls);
+        navIndicatorSettings = findViewById(R.id.nav_indicator_settings);
+        navIconControls = findViewById(R.id.nav_icon_controls);
+        navIconSettings = findViewById(R.id.nav_icon_settings);
+        navLabelControls = findViewById(R.id.nav_label_controls);
+        navLabelSettings = findViewById(R.id.nav_label_settings);
+
+        // Controls
         layoutPermissionWarning = findViewById(R.id.layout_permission_warning);
         btnGrantPermission = findViewById(R.id.btn_grant_permission);
-        layoutServiceToggleRow = findViewById(R.id.layout_service_toggle_row);
-        tvSwitchStatusDesc = findViewById(R.id.tv_switch_status_desc);
-        switchFloatingService = findViewById(R.id.switch_floating_service);
-
-        // Media views
-        ivMediaIcon = findViewById(R.id.iv_media_icon);
-        tvMediaSteps = findViewById(R.id.tv_media_steps);
         tvMediaPercent = findViewById(R.id.tv_media_percent);
+        tvMediaSteps = findViewById(R.id.tv_media_steps);
         btnMediaStepDown = findViewById(R.id.btn_media_step_down);
-        btnMediaStepUp = findViewById(R.id.btn_media_step_up);
-        seekbarMedia = findViewById(R.id.seekbar_media);
         btnMediaMuteToggle = findViewById(R.id.btn_media_mute_toggle);
+        btnMediaStepUp = findViewById(R.id.btn_media_step_up);
+        ivMediaIcon = findViewById(R.id.iv_media_icon);
 
-        // Presets
+        vbarMedia = findViewById(R.id.vbar_media);
+        tvMixerMediaPct = findViewById(R.id.tv_mixer_media_pct);
+        vbarRing = findViewById(R.id.vbar_ring);
+        tvRingPercent = findViewById(R.id.tv_ring_percent);
+        vbarAlarm = findViewById(R.id.vbar_alarm);
+        tvAlarmPercent = findViewById(R.id.tv_alarm_percent);
+        vbarNotification = findViewById(R.id.vbar_notification);
+        tvNotificationPercent = findViewById(R.id.tv_notification_percent);
+        vbarVoice = findViewById(R.id.vbar_voice);
+        tvVoicePercent = findViewById(R.id.tv_voice_percent);
+        ivVoiceIcon = findViewById(R.id.iv_voice_icon);
+        viewVoiceCallDot = findViewById(R.id.view_voice_call_dot);
+
         btnPreset0 = findViewById(R.id.btn_preset_0);
         btnPreset25 = findViewById(R.id.btn_preset_25);
         btnPreset50 = findViewById(R.id.btn_preset_50);
         btnPreset75 = findViewById(R.id.btn_preset_75);
         btnPreset100 = findViewById(R.id.btn_preset_100);
 
-        // Other stream views
-        seekbarRing = findViewById(R.id.seekbar_ring);
-        tvRingPercent = findViewById(R.id.tv_ring_percent);
-        seekbarAlarm = findViewById(R.id.seekbar_alarm);
-        tvAlarmPercent = findViewById(R.id.tv_alarm_percent);
-        seekbarNotification = findViewById(R.id.seekbar_notification);
-        tvNotificationPercent = findViewById(R.id.tv_notification_percent);
-        seekbarVoice = findViewById(R.id.seekbar_voice);
-        tvVoicePercent = findViewById(R.id.tv_voice_percent);
+        // Settings
+        layoutServiceToggleRow = findViewById(R.id.layout_service_toggle_row);
+        tvSwitchStatusDesc = findViewById(R.id.tv_switch_status_desc);
+        switchFloatingService = findViewById(R.id.switch_floating_service);
+        rowOverlayPermission = findViewById(R.id.row_overlay_permission);
+        tvPermissionStatus = findViewById(R.id.tv_permission_status);
 
-        // Dynamic Customization views
+        btnShapePill = findViewById(R.id.btn_shape_pill);
         btnShapeCircle = findViewById(R.id.btn_shape_circle);
         btnShapeSquircle = findViewById(R.id.btn_shape_squircle);
-        btnShapePill = findViewById(R.id.btn_shape_pill);
-
         btnSizeSmall = findViewById(R.id.btn_size_small);
         btnSizeMedium = findViewById(R.id.btn_size_medium);
         btnSizeLarge = findViewById(R.id.btn_size_large);
-
         btnOpacity100 = findViewById(R.id.btn_opacity_100);
         btnOpacity85 = findViewById(R.id.btn_opacity_85);
         btnOpacity70 = findViewById(R.id.btn_opacity_70);
 
+        layoutAutoHideRow = findViewById(R.id.layout_autohide_row);
+        switchAutoHide = findViewById(R.id.switch_autohide);
         layoutVibrationRow = findViewById(R.id.layout_vibration_row);
         switchVibration = findViewById(R.id.switch_vibration);
         btnResetPosition = findViewById(R.id.btn_reset_position);
     }
 
+    private void setupNavigation() {
+        if (navTabControls != null) {
+            navTabControls.setOnClickListener(v -> {
+                preferenceManager.performHapticFeedback(v, this);
+                selectTab(TAB_CONTROLS);
+            });
+        }
+        if (navTabSettings != null) {
+            navTabSettings.setOnClickListener(v -> {
+                preferenceManager.performHapticFeedback(v, this);
+                selectTab(TAB_SETTINGS);
+            });
+        }
+    }
+
+    private void selectTab(int tab) {
+        currentTab = tab;
+        boolean controlsSelected = (tab == TAB_CONTROLS);
+
+        if (pageControls != null) pageControls.setVisibility(controlsSelected ? View.VISIBLE : View.GONE);
+        if (pageSettings != null) pageSettings.setVisibility(controlsSelected ? View.GONE : View.VISIBLE);
+
+        int activeColor = ContextCompat.getColor(this, R.color.text_primary);
+        int inactiveColor = ContextCompat.getColor(this, R.color.text_muted);
+
+        if (navIndicatorControls != null) {
+            navIndicatorControls.setBackgroundResource(controlsSelected ? R.drawable.bg_nav_indicator : 0);
+        }
+        if (navIndicatorSettings != null) {
+            navIndicatorSettings.setBackgroundResource(controlsSelected ? 0 : R.drawable.bg_nav_indicator);
+        }
+        if (navIconControls != null) navIconControls.setColorFilter(controlsSelected ? activeColor : inactiveColor);
+        if (navIconSettings != null) navIconSettings.setColorFilter(controlsSelected ? inactiveColor : activeColor);
+        if (navLabelControls != null) navLabelControls.setTextColor(controlsSelected ? activeColor : inactiveColor);
+        if (navLabelSettings != null) navLabelSettings.setTextColor(controlsSelected ? inactiveColor : activeColor);
+    }
+
     private void setupServiceControls() {
-        btnGrantPermission.setOnClickListener(v -> {
-            preferenceManager.performHapticFeedback(v, this);
-            PermissionHelper.requestOverlayPermission(this);
-        });
+        if (layoutHeaderStatus != null) {
+            layoutHeaderStatus.setOnClickListener(v -> {
+                preferenceManager.performHapticFeedback(v, this);
+                toggleFloatingService(!FloatingVolumeService.isServiceRunning());
+            });
+        }
+
+        if (btnGrantPermission != null) {
+            btnGrantPermission.setOnClickListener(v -> {
+                preferenceManager.performHapticFeedback(v, this);
+                PermissionHelper.requestOverlayPermission(this);
+            });
+        }
+
+        if (rowOverlayPermission != null) {
+            rowOverlayPermission.setOnClickListener(v -> {
+                preferenceManager.performHapticFeedback(v, this);
+                if (!PermissionHelper.hasOverlayPermission(this)) {
+                    PermissionHelper.requestOverlayPermission(this);
+                } else {
+                    Toast.makeText(this, R.string.overlay_permission_granted, Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
 
         if (layoutServiceToggleRow != null) {
             layoutServiceToggleRow.setOnClickListener(v -> {
@@ -186,63 +321,72 @@ public class MainActivity extends AppCompatActivity implements
             });
         }
 
-        switchFloatingService.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            if (isUpdatingSwitchProgrammatically) return;
+        if (switchFloatingService != null) {
+            switchFloatingService.setOnCheckedChangeListener((buttonView, isChecked) -> {
+                if (isUpdatingSwitchProgrammatically) return;
+                toggleFloatingService(isChecked);
+            });
+        }
+    }
 
-            if (isChecked) {
-                if (!PermissionHelper.hasOverlayPermission(this)) {
-                    Toast.makeText(this, R.string.overlay_permission_needed, Toast.LENGTH_SHORT).show();
-                    isUpdatingSwitchProgrammatically = true;
-                    switchFloatingService.setChecked(false);
-                    isUpdatingSwitchProgrammatically = false;
-                    PermissionHelper.requestOverlayPermission(this);
-                    return;
-                }
-
-                if (!PermissionHelper.hasNotificationPermission(this)) {
-                    PermissionHelper.requestNotificationPermission(this);
-                }
-
-                FloatingVolumeService.start(this);
-                Toast.makeText(this, R.string.service_started, Toast.LENGTH_SHORT).show();
-            } else {
-                FloatingVolumeService.stop(this);
-                Toast.makeText(this, R.string.service_stopped, Toast.LENGTH_SHORT).show();
+    private void toggleFloatingService(boolean enable) {
+        if (enable) {
+            if (!PermissionHelper.hasOverlayPermission(this)) {
+                Toast.makeText(this, R.string.overlay_permission_needed, Toast.LENGTH_SHORT).show();
+                syncServiceSwitch(false);
+                PermissionHelper.requestOverlayPermission(this);
+                return;
             }
-        });
+            if (!PermissionHelper.hasNotificationPermission(this)) {
+                PermissionHelper.requestNotificationPermission(this);
+            }
+            FloatingVolumeService.start(this);
+            Toast.makeText(this, R.string.service_started, Toast.LENGTH_SHORT).show();
+        } else {
+            FloatingVolumeService.stop(this);
+            Toast.makeText(this, R.string.service_stopped, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void syncServiceSwitch(boolean checked) {
+        isUpdatingSwitchProgrammatically = true;
+        if (switchFloatingService != null) {
+            switchFloatingService.setChecked(checked);
+        }
+        isUpdatingSwitchProgrammatically = false;
     }
 
     private void setupMediaControls() {
-        seekbarMedia.setMax(volumeManager.getMaxMediaVolume());
-        seekbarMedia.setProgress(volumeManager.getMediaVolume());
+        if (vbarMedia != null) {
+            vbarMedia.setMax(volumeManager.getMaxMediaVolume());
+            vbarMedia.setProgress(volumeManager.getMediaVolume(), false);
+            vbarMedia.setHapticsEnabled(preferenceManager.isVibrationEnabled());
 
-        seekbarMedia.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                if (fromUser) {
-                    volumeManager.setMediaVolume(progress, false);
+            vbarMedia.setOnVolumeBarChangeListener(new VerticalVolumeBar.OnVolumeBarChangeListener() {
+                @Override
+                public void onProgressChanged(VerticalVolumeBar bar, int progress, boolean fromUser) {
+                    if (fromUser) {
+                        volumeManager.setMediaVolume(progress, false);
+                    }
                 }
-            }
 
-            @Override
-            public void onStartTrackingTouch(SeekBar seekBar) {
-                isUserTrackingMediaSeekBar = true;
-            }
+                @Override
+                public void onStartTrackingTouch(VerticalVolumeBar bar) {
+                    isUserTrackingMedia = true;
+                }
 
-            @Override
-            public void onStopTrackingTouch(SeekBar seekBar) {
-                isUserTrackingMediaSeekBar = false;
-                volumeManager.setMediaVolume(seekBar.getProgress(), false);
-            }
-        });
+                @Override
+                public void onStopTrackingTouch(VerticalVolumeBar bar) {
+                    isUserTrackingMedia = false;
+                }
+            });
+        }
 
-        // Image-based Volume Down (-) Button
         btnMediaStepDown.setOnClickListener(v -> {
             preferenceManager.performHapticFeedback(v, this);
             volumeManager.stepMediaVolumeDown();
         });
 
-        // Image-based Volume Up (+) Button
         btnMediaStepUp.setOnClickListener(v -> {
             preferenceManager.performHapticFeedback(v, this);
             volumeManager.stepMediaVolumeUp();
@@ -253,7 +397,6 @@ public class MainActivity extends AppCompatActivity implements
             volumeManager.toggleMediaMute();
         });
 
-        // Presets with tactile vibration
         btnPreset0.setOnClickListener(v -> {
             preferenceManager.performHapticFeedback(v, this);
             volumeManager.setMediaVolumePercent(0);
@@ -276,55 +419,23 @@ public class MainActivity extends AppCompatActivity implements
         });
     }
 
-    private void setupOtherStreamControls() {
-        setupStreamSeekbar(seekbarRing, tvRingPercent, AudioManager.STREAM_RING);
-        setupStreamSeekbar(seekbarAlarm, tvAlarmPercent, AudioManager.STREAM_ALARM);
-        setupStreamSeekbar(seekbarNotification, tvNotificationPercent, AudioManager.STREAM_NOTIFICATION);
-        setupVoiceCallSeekbar();
+    private void setupMixerStreamControls() {
+        setupStreamBar(vbarRing, tvRingPercent, AudioManager.STREAM_RING);
+        setupStreamBar(vbarAlarm, tvAlarmPercent, AudioManager.STREAM_ALARM);
+        setupStreamBar(vbarNotification, tvNotificationPercent, AudioManager.STREAM_NOTIFICATION);
+        setupVoiceCallBar();
     }
 
-    private void setupVoiceCallSeekbar() {
-        int max = volumeManager.getMaxVoiceCallVolume();
-        int current = volumeManager.getVoiceCallVolume();
-
-        seekbarVoice.setMax(max);
-        seekbarVoice.setProgress(current);
-        updateStreamPercentText(tvVoicePercent, current, max);
-
-        seekbarVoice.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(SeekBar sb, int progress, boolean fromUser) {
-                if (fromUser) {
-                    boolean success = volumeManager.setVoiceCallVolume(progress);
-                    if (!success) {
-                        sb.setProgress(volumeManager.getVoiceCallVolume());
-                        if (!volumeManager.isVoiceCallActive()) {
-                            Toast.makeText(MainActivity.this, R.string.call_inactive_hint, Toast.LENGTH_SHORT).show();
-                        }
-                    }
-                }
-                updateStreamPercentText(tvVoicePercent, volumeManager.getVoiceCallVolume(), max);
-            }
-
-            @Override
-            public void onStartTrackingTouch(SeekBar sb) {}
-
-            @Override
-            public void onStopTrackingTouch(SeekBar sb) {}
-        });
-    }
-
-    private void setupStreamSeekbar(SeekBar seekBar, TextView percentView, int streamType) {
+    private void setupStreamBar(VerticalVolumeBar bar, TextView percentView, int streamType) {
+        if (bar == null) return;
         int max = volumeManager.getMaxStreamVolume(streamType);
-        int current = volumeManager.getStreamVolume(streamType);
+        bar.setMax(max);
+        bar.setProgress(volumeManager.getStreamVolume(streamType), false);
+        bar.setHapticsEnabled(preferenceManager.isVibrationEnabled());
 
-        seekBar.setMax(max);
-        seekBar.setProgress(current);
-        updateStreamPercentText(percentView, current, max);
-
-        seekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+        bar.setOnVolumeBarChangeListener(new VerticalVolumeBar.OnVolumeBarChangeListener() {
             @Override
-            public void onProgressChanged(SeekBar sb, int progress, boolean fromUser) {
+            public void onProgressChanged(VerticalVolumeBar b, int progress, boolean fromUser) {
                 if (fromUser) {
                     volumeManager.setStreamVolume(streamType, progress);
                 }
@@ -332,16 +443,52 @@ public class MainActivity extends AppCompatActivity implements
             }
 
             @Override
-            public void onStartTrackingTouch(SeekBar sb) {}
+            public void onStartTrackingTouch(VerticalVolumeBar b) {}
 
             @Override
-            public void onStopTrackingTouch(SeekBar sb) {}
+            public void onStopTrackingTouch(VerticalVolumeBar b) {}
         });
     }
 
-    private void setupPreferencesControls() {
-        // Shape selectors with immediate live update (Requirement 3)
+    private void setupVoiceCallBar() {
+        if (vbarVoice == null) return;
+        int max = volumeManager.getMaxVoiceCallVolume();
+        vbarVoice.setMax(max);
+        vbarVoice.setProgress(volumeManager.getVoiceCallVolume(), false);
+        vbarVoice.setHapticsEnabled(preferenceManager.isVibrationEnabled());
+
+        vbarVoice.setOnVolumeBarChangeListener(new VerticalVolumeBar.OnVolumeBarChangeListener() {
+            @Override
+            public void onProgressChanged(VerticalVolumeBar b, int progress, boolean fromUser) {
+                if (fromUser) {
+                    boolean success = volumeManager.setVoiceCallVolume(progress);
+                    if (!success) {
+                        b.setProgress(volumeManager.getVoiceCallVolume(), true);
+                        int msgRes = volumeManager.isVoiceCallActive()
+                                ? R.string.call_restricted_hint
+                                : R.string.call_inactive_hint;
+                        Toast.makeText(MainActivity.this, msgRes, Toast.LENGTH_SHORT).show();
+                    }
+                }
+                updateStreamPercentText(tvVoicePercent, volumeManager.getVoiceCallVolume(), max);
+            }
+
+            @Override
+            public void onStartTrackingTouch(VerticalVolumeBar b) {}
+
+            @Override
+            public void onStopTrackingTouch(VerticalVolumeBar b) {}
+        });
+    }
+
+    private void setupSettingsControls() {
         updateShapeSelectionUI(preferenceManager.getBubbleShape());
+        btnShapePill.setOnClickListener(v -> {
+            preferenceManager.performHapticFeedback(v, this);
+            preferenceManager.setBubbleShape(PreferenceManager.SHAPE_PILL);
+            updateShapeSelectionUI(PreferenceManager.SHAPE_PILL);
+            FloatingVolumeService.updateAppearance(this);
+        });
         btnShapeCircle.setOnClickListener(v -> {
             preferenceManager.performHapticFeedback(v, this);
             preferenceManager.setBubbleShape(PreferenceManager.SHAPE_CIRCLE);
@@ -354,14 +501,7 @@ public class MainActivity extends AppCompatActivity implements
             updateShapeSelectionUI(PreferenceManager.SHAPE_SQUIRCLE);
             FloatingVolumeService.updateAppearance(this);
         });
-        btnShapePill.setOnClickListener(v -> {
-            preferenceManager.performHapticFeedback(v, this);
-            preferenceManager.setBubbleShape(PreferenceManager.SHAPE_PILL);
-            updateShapeSelectionUI(PreferenceManager.SHAPE_PILL);
-            FloatingVolumeService.updateAppearance(this);
-        });
 
-        // Size selectors with immediate live update
         updateSizeSelectionUI(preferenceManager.getSizeTier());
         btnSizeSmall.setOnClickListener(v -> {
             preferenceManager.performHapticFeedback(v, this);
@@ -382,7 +522,6 @@ public class MainActivity extends AppCompatActivity implements
             FloatingVolumeService.updateAppearance(this);
         });
 
-        // Opacity selectors with immediate live update
         updateOpacitySelectionUI(preferenceManager.getBubbleOpacity());
         btnOpacity100.setOnClickListener(v -> {
             preferenceManager.performHapticFeedback(v, this);
@@ -403,25 +542,34 @@ public class MainActivity extends AppCompatActivity implements
             FloatingVolumeService.updateAppearance(this);
         });
 
-        // Tactile vibration toggle
+        if (switchAutoHide != null) {
+            switchAutoHide.setChecked(preferenceManager.isAutoHideEnabled());
+            switchAutoHide.setOnCheckedChangeListener((buttonView, isChecked) -> {
+                preferenceManager.setAutoHideEnabled(isChecked);
+                preferenceManager.performHapticFeedback(buttonView, this);
+            });
+        }
+        if (layoutAutoHideRow != null) {
+            layoutAutoHideRow.setOnClickListener(v -> {
+                if (switchAutoHide != null) switchAutoHide.toggle();
+            });
+        }
+
         if (switchVibration != null) {
             switchVibration.setChecked(preferenceManager.isVibrationEnabled());
             switchVibration.setOnCheckedChangeListener((buttonView, isChecked) -> {
                 preferenceManager.setVibrationEnabled(isChecked);
-                if (isChecked) {
-                    preferenceManager.performHapticFeedback(buttonView, this);
-                }
+                applyHapticsToBars(isChecked);
+                FloatingVolumeService.updateAppearance(this);
+                if (isChecked) preferenceManager.performHapticFeedback(buttonView, this);
             });
         }
         if (layoutVibrationRow != null) {
             layoutVibrationRow.setOnClickListener(v -> {
-                if (switchVibration != null) {
-                    switchVibration.toggle();
-                }
+                if (switchVibration != null) switchVibration.toggle();
             });
         }
 
-        // Reset position
         if (btnResetPosition != null) {
             btnResetPosition.setOnClickListener(v -> {
                 preferenceManager.performHapticFeedback(v, this);
@@ -435,29 +583,50 @@ public class MainActivity extends AppCompatActivity implements
         }
     }
 
+    private void applyHapticsToBars(boolean enabled) {
+        if (vbarMedia != null) vbarMedia.setHapticsEnabled(enabled);
+        if (vbarRing != null) vbarRing.setHapticsEnabled(enabled);
+        if (vbarAlarm != null) vbarAlarm.setHapticsEnabled(enabled);
+        if (vbarNotification != null) vbarNotification.setHapticsEnabled(enabled);
+        if (vbarVoice != null) vbarVoice.setHapticsEnabled(enabled);
+    }
+
     private void updateShapeSelectionUI(int shape) {
-        highlightChip(btnShapeCircle, shape == PreferenceManager.SHAPE_CIRCLE);
-        highlightChip(btnShapeSquircle, shape == PreferenceManager.SHAPE_SQUIRCLE);
-        highlightChip(btnShapePill, shape == PreferenceManager.SHAPE_PILL);
+        highlightSegment(btnShapePill, shape == PreferenceManager.SHAPE_PILL);
+        highlightSegment(btnShapeCircle, shape == PreferenceManager.SHAPE_CIRCLE);
+        highlightSegment(btnShapeSquircle, shape == PreferenceManager.SHAPE_SQUIRCLE);
     }
 
     private void updateSizeSelectionUI(int tier) {
-        highlightChip(btnSizeSmall, tier == PreferenceManager.SIZE_SMALL);
-        highlightChip(btnSizeMedium, tier == PreferenceManager.SIZE_MEDIUM);
-        highlightChip(btnSizeLarge, tier == PreferenceManager.SIZE_LARGE);
+        highlightSegment(btnSizeSmall, tier == PreferenceManager.SIZE_SMALL);
+        highlightSegment(btnSizeMedium, tier == PreferenceManager.SIZE_MEDIUM);
+        highlightSegment(btnSizeLarge, tier == PreferenceManager.SIZE_LARGE);
     }
 
     private void updateOpacitySelectionUI(float opacity) {
-        highlightChip(btnOpacity100, Math.abs(opacity - 1.0f) < 0.05f);
-        highlightChip(btnOpacity85, Math.abs(opacity - 0.85f) < 0.05f);
-        highlightChip(btnOpacity70, Math.abs(opacity - 0.70f) < 0.05f);
+        highlightSegment(btnOpacity100, Math.abs(opacity - 1.0f) < 0.05f);
+        highlightSegment(btnOpacity85, Math.abs(opacity - 0.85f) < 0.05f);
+        highlightSegment(btnOpacity70, Math.abs(opacity - 0.70f) < 0.05f);
     }
 
-    private void highlightChip(TextView chip, boolean isSelected) {
+    private void highlightSegment(TextView segment, boolean isSelected) {
+        if (segment == null) return;
+        segment.setSelected(isSelected);
+        if (isSelected) {
+            segment.setBackgroundResource(R.drawable.bg_segment_active);
+            segment.setTextColor(ContextCompat.getColor(this, R.color.text_on_silver));
+        } else {
+            segment.setBackground(null);
+            segment.setTextColor(ContextCompat.getColor(this, R.color.text_secondary));
+        }
+    }
+
+    private void highlightPreset(TextView chip, boolean isSelected) {
         if (chip == null) return;
+        chip.setSelected(isSelected);
         if (isSelected) {
             chip.setBackgroundResource(R.drawable.bg_preset_button_active);
-            chip.setTextColor(ContextCompat.getColor(this, R.color.white));
+            chip.setTextColor(ContextCompat.getColor(this, R.color.text_on_silver));
         } else {
             chip.setBackgroundResource(R.drawable.bg_preset_button);
             chip.setTextColor(ContextCompat.getColor(this, R.color.text_secondary));
@@ -465,40 +634,48 @@ public class MainActivity extends AppCompatActivity implements
     }
 
     private void updateStreamPercentText(TextView tv, int current, int max) {
+        if (tv == null) return;
         int percent = (max > 0) ? (int) Math.round(((double) current / max) * 100) : 0;
         tv.setText(percent + "%");
     }
 
     private void refreshUI() {
         updateServiceUIState(FloatingVolumeService.isServiceRunning());
-        updateMediaUIState(volumeManager.getMediaVolume(), volumeManager.getMaxMediaVolume(), volumeManager.getMediaVolumePercent());
+        updateMediaUIState(
+                volumeManager.getMediaVolume(),
+                volumeManager.getMaxMediaVolume(),
+                volumeManager.getMediaVolumePercent()
+        );
+        updateCallIndicatorUI(volumeManager.isVoiceCallActive());
         refreshOtherStreams();
     }
 
     private void updateServiceUIState(boolean isRunning) {
         boolean hasOverlay = PermissionHelper.hasOverlayPermission(this);
-        layoutPermissionWarning.setVisibility(hasOverlay ? View.GONE : View.VISIBLE);
-
-        isUpdatingSwitchProgrammatically = true;
-        if (switchFloatingService != null) {
-            switchFloatingService.setChecked(isRunning);
+        if (layoutPermissionWarning != null) {
+            layoutPermissionWarning.setVisibility(hasOverlay ? View.GONE : View.VISIBLE);
         }
-        isUpdatingSwitchProgrammatically = false;
+        if (tvPermissionStatus != null) {
+            tvPermissionStatus.setText(hasOverlay ? R.string.permission_granted : R.string.grant_permission);
+            tvPermissionStatus.setTextColor(
+                    ContextCompat.getColor(this, hasOverlay ? R.color.text_secondary : R.color.warning)
+            );
+        }
+
+        syncServiceSwitch(isRunning);
 
         if (isRunning) {
             tvServiceStatusBadge.setText(R.string.status_active);
-            tvServiceStatusBadge.setBackgroundResource(R.drawable.bg_badge_active);
-            tvServiceStatusBadge.setTextColor(ContextCompat.getColor(this, R.color.primary_light));
-            if (tvSwitchStatusDesc != null) {
-                tvSwitchStatusDesc.setText(R.string.floating_switch_on_desc);
-            }
+            tvServiceStatusBadge.setTextColor(ContextCompat.getColor(this, R.color.text_primary));
+            if (layoutHeaderStatus != null) layoutHeaderStatus.setBackgroundResource(R.drawable.bg_badge_active);
+            if (viewServiceStatusDot != null) viewServiceStatusDot.setBackgroundResource(R.drawable.bg_status_dot_active);
+            if (tvSwitchStatusDesc != null) tvSwitchStatusDesc.setText(R.string.floating_switch_on_desc);
         } else {
             tvServiceStatusBadge.setText(R.string.status_inactive);
-            tvServiceStatusBadge.setBackgroundResource(R.drawable.bg_badge_inactive);
             tvServiceStatusBadge.setTextColor(ContextCompat.getColor(this, R.color.text_secondary));
-            if (tvSwitchStatusDesc != null) {
-                tvSwitchStatusDesc.setText(R.string.floating_switch_off_desc);
-            }
+            if (layoutHeaderStatus != null) layoutHeaderStatus.setBackgroundResource(R.drawable.bg_badge_inactive);
+            if (viewServiceStatusDot != null) viewServiceStatusDot.setBackgroundResource(R.drawable.bg_status_dot_inactive);
+            if (tvSwitchStatusDesc != null) tvSwitchStatusDesc.setText(R.string.floating_switch_off_desc);
         }
     }
 
@@ -507,50 +684,92 @@ public class MainActivity extends AppCompatActivity implements
         int displayPercent = isMuted ? 0 : percent;
         int displayVolume = isMuted ? 0 : current;
 
-        tvMediaPercent.setText(displayPercent + "%");
-        tvMediaSteps.setText(isMuted ? "Muted" : ("Level " + current + " / " + max));
-
-        if (!isUserTrackingMediaSeekBar && seekbarMedia.getProgress() != displayVolume) {
-            seekbarMedia.setProgress(displayVolume);
+        if (tvMediaPercent != null) {
+            tvMediaPercent.setText(displayPercent + "%");
+            tvMediaPercent.setTextColor(
+                    ContextCompat.getColor(this, isMuted ? R.color.text_muted : R.color.text_primary)
+            );
+        }
+        if (tvMixerMediaPct != null) {
+            tvMixerMediaPct.setText(displayPercent + "%");
+            tvMixerMediaPct.setTextColor(
+                    ContextCompat.getColor(this, isMuted ? R.color.text_muted : R.color.text_primary)
+            );
+        }
+        if (tvMediaSteps != null) {
+            tvMediaSteps.setText(isMuted
+                    ? getString(R.string.state_muted)
+                    : (getString(R.string.media_volume_title) + " · " + current + " / " + max));
         }
 
-        int iconRes = isMuted ? R.drawable.ic_volume_mute : (displayPercent > 60 ? R.drawable.ic_volume_up : R.drawable.ic_volume_down);
-        ivMediaIcon.setImageResource(iconRes);
-
-        if (isMuted) {
-            btnMediaMuteToggle.setText(R.string.btn_unmute);
-            btnMediaMuteToggle.setIcon(ContextCompat.getDrawable(this, R.drawable.ic_volume_up));
-            btnMediaMuteToggle.setStrokeColorResource(R.color.danger);
-            btnMediaMuteToggle.setTextColor(ContextCompat.getColor(this, R.color.danger));
-            btnMediaMuteToggle.setIconTintResource(R.color.danger);
-        } else {
-            btnMediaMuteToggle.setText(R.string.btn_mute);
-            btnMediaMuteToggle.setIcon(ContextCompat.getDrawable(this, R.drawable.ic_volume_mute));
-            btnMediaMuteToggle.setStrokeColorResource(R.color.card_stroke);
-            btnMediaMuteToggle.setTextColor(ContextCompat.getColor(this, R.color.text_primary));
-            btnMediaMuteToggle.setIconTintResource(R.color.text_secondary);
+        if (vbarMedia != null) {
+            vbarMedia.setMax(max);
+            vbarMedia.setMuted(isMuted);
+            if (!isUserTrackingMedia) {
+                vbarMedia.setProgress(displayVolume, true);
+            }
         }
 
-        // Highlight matching preset with 3D glowing active style
-        highlightChip(btnPreset0, displayPercent == 0);
-        highlightChip(btnPreset25, !isMuted && percent >= 23 && percent <= 27);
-        highlightChip(btnPreset50, !isMuted && percent >= 48 && percent <= 52);
-        highlightChip(btnPreset75, !isMuted && percent >= 73 && percent <= 77);
-        highlightChip(btnPreset100, !isMuted && percent == 100);
+        int iconRes = isMuted
+                ? R.drawable.ic_volume_mute
+                : (displayPercent > 55 ? R.drawable.ic_volume_up : R.drawable.ic_volume_down);
+        if (ivMediaIcon != null) {
+            ivMediaIcon.setColorFilter(
+                    ContextCompat.getColor(this, isMuted ? R.color.danger : R.color.text_primary)
+            );
+        }
+        if (btnMediaMuteToggle != null) {
+            btnMediaMuteToggle.setImageResource(iconRes);
+            btnMediaMuteToggle.setContentDescription(
+                    getString(isMuted ? R.string.btn_unmute : R.string.btn_mute)
+            );
+            btnMediaMuteToggle.setBackgroundResource(
+                    isMuted ? R.drawable.bg_floating_icon_muted : R.drawable.bg_floating_icon_circle
+            );
+            btnMediaMuteToggle.setColorFilter(
+                    ContextCompat.getColor(this, isMuted ? R.color.danger : R.color.text_primary)
+            );
+        }
+
+        highlightPreset(btnPreset0, displayPercent == 0);
+        highlightPreset(btnPreset25, !isMuted && percent >= 23 && percent <= 27);
+        highlightPreset(btnPreset50, !isMuted && percent >= 48 && percent <= 52);
+        highlightPreset(btnPreset75, !isMuted && percent >= 73 && percent <= 77);
+        highlightPreset(btnPreset100, !isMuted && percent == 100);
+    }
+
+    private void updateCallIndicatorUI(boolean callActive) {
+        if (viewVoiceCallDot != null) {
+            viewVoiceCallDot.setVisibility(callActive ? View.VISIBLE : View.GONE);
+        }
+        if (ivVoiceIcon != null) {
+            ivVoiceIcon.setColorFilter(
+                    ContextCompat.getColor(this, callActive ? R.color.text_primary : R.color.text_secondary)
+            );
+        }
+        if (vbarVoice != null) {
+            vbarVoice.setFillColor(ContextCompat.getColor(
+                    this, callActive ? R.color.vbar_fill : R.color.vbar_fill_secondary
+            ));
+        }
     }
 
     private void refreshOtherStreams() {
-        syncStreamUI(seekbarRing, tvRingPercent, AudioManager.STREAM_RING);
-        syncStreamUI(seekbarAlarm, tvAlarmPercent, AudioManager.STREAM_ALARM);
-        syncStreamUI(seekbarNotification, tvNotificationPercent, AudioManager.STREAM_NOTIFICATION);
-        syncStreamUI(seekbarVoice, tvVoicePercent, AudioManager.STREAM_VOICE_CALL);
+        syncStreamUI(vbarRing, tvRingPercent, AudioManager.STREAM_RING);
+        syncStreamUI(vbarAlarm, tvAlarmPercent, AudioManager.STREAM_ALARM);
+        syncStreamUI(vbarNotification, tvNotificationPercent, AudioManager.STREAM_NOTIFICATION);
+        syncStreamUI(vbarVoice, tvVoicePercent, AudioManager.STREAM_VOICE_CALL);
     }
 
-    private void syncStreamUI(SeekBar sb, TextView tv, int streamType) {
+    private void syncStreamUI(VerticalVolumeBar bar, TextView tv, int streamType) {
         int max = volumeManager.getMaxStreamVolume(streamType);
         int current = volumeManager.getStreamVolume(streamType);
-        sb.setMax(max);
-        sb.setProgress(current);
+        if (bar != null) {
+            bar.setMax(max);
+            if (!bar.isDragging()) {
+                bar.setProgress(current, true);
+            }
+        }
         updateStreamPercentText(tv, current, max);
     }
 
@@ -562,6 +781,11 @@ public class MainActivity extends AppCompatActivity implements
     @Override
     public void onStreamVolumeChanged(int streamType, int currentVolume, int maxVolume) {
         runOnUiThread(this::refreshOtherStreams);
+    }
+
+    @Override
+    public void onCallStateChanged(boolean isCallActive) {
+        runOnUiThread(() -> updateCallIndicatorUI(isCallActive));
     }
 
     @Override
@@ -583,8 +807,5 @@ public class MainActivity extends AppCompatActivity implements
     @Override
     public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == PermissionHelper.NOTIFICATION_PERMISSION_REQUEST_CODE) {
-            // Notification permission result handled
-        }
     }
 }

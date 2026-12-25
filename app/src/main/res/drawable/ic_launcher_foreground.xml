@@ -1,17 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Gradient/accent speaker shape -->
+
+    <!-- Subtle Geometric Aperture Ring -->
     <path
-        android:fillColor="#6366F1"
-        android:pathData="M32,45v18h12l15,15V30L44,45H32z"/>
-    <!-- Sound waves -->
+        android:fillColor="#00000000"
+        android:pathData="M54,28 A26,26 0 1,0 54,80 A26,26 0 1,0 54,28 Z"
+        android:strokeWidth="1.2"
+        android:strokeColor="#2EFFFFFF" />
+
+    <!-- Left Vertical Harmonic Bar (Fog Grey) -->
     <path
-        android:fillColor="#06B6D4"
-        android:pathData="M65.5,54c0,-5.31 -3.06,-9.87 -7.5,-12.09v24.15c4.44,-2.19 7.5,-6.75 7.5,-12.06z"/>
+        android:fillColor="#FF6E757F"
+        android:pathData="M29.5,47.5 L29.5,60.5"
+        android:strokeWidth="3.2"
+        android:strokeColor="#FF6E757F"
+        android:strokeLineCap="round" />
+
+    <!-- Right Vertical Harmonic Bar (Soft Silver) -->
     <path
-        android:fillColor="#818CF8"
-        android:pathData="M58,27.69v6.18c8.67,2.58 15,10.62 15,20.13s-6.33,17.55 -15,20.13v6.18c12.03,-2.73 21,-13.47 21,-26.31s-8.97,-23.58 -21,-26.31z"/>
+        android:fillColor="#FFB8BFC8"
+        android:pathData="M78.5,47.5 L78.5,60.5"
+        android:strokeWidth="3.2"
+        android:strokeColor="#FFB8BFC8"
+        android:strokeLineCap="round" />
+
+    <!-- Descending Acoustic Diagonal of 'X' (Graphite-to-Fog) -->
+    <path
+        android:pathData="M39,39 L69,69"
+        android:strokeWidth="6.2"
+        android:strokeLineCap="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:endX="69"
+                android:endY="69"
+                android:startX="39"
+                android:startY="39"
+                android:type="linear">
+                <item android:color="#FFB8BFC8" android:offset="0" />
+                <item android:color="#FF5E6570" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Ascending Precision Diagonal of 'X' (Soft Silver to Mist White) -->
+    <path
+        android:pathData="M39,69 L69,39"
+        android:strokeWidth="6.2"
+        android:strokeLineCap="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:endX="69"
+                android:endY="39"
+                android:startX="39"
+                android:startY="69"
+                android:type="linear">
+                <item android:color="#FF9AA3AE" android:offset="0" />
+                <item android:color="#FFF5F7FA" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Precision Core Audio Dot -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M54,51.2 A2.8,2.8 0 1,0 54,56.8 A2.8,2.8 0 1,0 54,51.2 Z" />
+
+    <!-- Top Peak Level Tick -->
+    <path
+        android:pathData="M54,34 L54,39"
+        android:strokeWidth="2.4"
+        android:strokeColor="#66FFFFFF"
+        android:strokeLineCap="round" />
+
+    <!-- Bottom Anchor Level Tick -->
+    <path
+        android:pathData="M54,69 L54,74"
+        android:strokeWidth="2.4"
+        android:strokeColor="#40FFFFFF"
+        android:strokeLineCap="round" />
 </vector>
